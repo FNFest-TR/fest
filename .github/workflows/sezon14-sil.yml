@@ -37,7 +37,7 @@ jobs:
           git branch -m main
 
           # 3) Temel dosyalar
-          git add .github/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
+          git add .github/ android/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
           git commit -m "Temel repo dosyalari (season14 silindi)"
           git push origin main --force
 
