@@ -37,7 +37,11 @@ jobs:
 
       - name: Setlistleri cek
         env:
+          EPIC_DEVICE_AUTH_SETLIST: ${{ secrets.EPIC_DEVICE_AUTH_SETLIST }}
           EPIC_DEVICE_AUTH: ${{ secrets.EPIC_DEVICE_AUTH }}
+          EPIC_DEVICE_AUTH_1: ${{ secrets.EPIC_DEVICE_AUTH_1 }}
+          EPIC_DEVICE_AUTH_2: ${{ secrets.EPIC_DEVICE_AUTH_2 }}
+          EPIC_DEVICE_AUTH_3: ${{ secrets.EPIC_DEVICE_AUTH_3 }}
           EPIC_DEVICE_CLIENT: ${{ secrets.EPIC_DEVICE_CLIENT }}
         run: |
           python setlists.py

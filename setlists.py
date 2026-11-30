@@ -282,14 +282,28 @@ def main() -> None:
     basic_auth = os.getenv("EPIC_BASIC_AUTH", ini.get("EPIC_BASIC_AUTH", "")).strip()
     daily = os.getenv("EPIC_DAILY", ini.get("EPIC_DAILY", "")).strip()
 
-    device = parse_device_auth(os.getenv("EPIC_DEVICE_AUTH", ""))
+    # Setlist servisi Fortnite oynama izni (PLAY) olan bir hesap ister; anahtarlari sirayla dene
+    adaylar = [(ad, parse_device_auth(os.getenv(ad, ""))) for ad in
+               ("EPIC_DEVICE_AUTH_SETLIST", "EPIC_DEVICE_AUTH", "EPIC_DEVICE_AUTH_1", "EPIC_DEVICE_AUTH_2", "EPIC_DEVICE_AUTH_3")]
+    adaylar = [(ad, d) for ad, d in adaylar if d]
+    device = adaylar[0][1] if adaylar else None
     if not device:
         if not basic_auth:
             raise RuntimeError("EPIC_BASIC_AUTH eksik (secret veya token.ini [EPIC_GAMES]).")
         if not daily:
             raise RuntimeError("EPIC_DAILY eksik (secret veya token.ini [EPIC_GAMES]). Epic refresh_token olmali.")
 
-    timeline = get_timeline(basic_auth, daily, device)
+    timeline, hatalar = None, []
+    for ad, d in (adaylar or [("EPIC_DAILY", None)]):
+        try:
+            timeline = get_timeline(basic_auth, daily, d)
+            print(f"Setlist alindi: {ad}")
+            break
+        except RuntimeError as e:
+            hatalar.append(f"{ad}: {str(e)[:160]}")
+            print(f"{ad} ile alinamadi, siradakine geciliyor.")
+    if timeline is None:
+        raise RuntimeError("Hicbir hesapla setlist alinamadi:\n" + "\n".join(hatalar))
     by_track_id, by_sn = fetch_spark_catalog()
     setlists = extract_setlists(timeline, by_track_id, by_sn)
     write_outputs("songs", setlists)
