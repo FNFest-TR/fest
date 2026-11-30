@@ -67,3 +67,19 @@ Sistem, aşağıdakileri içeren detaylı ve sayfalanmış JSON dosyaları üret
 * **Developer:** Onur Ekici
 * **Support:** Google Gemini
 * **Disclaimer:** This is an unofficial fan project. Fortnite and Fortnite Festival are trademarks of Epic Games, Inc.
+
+---
+
+## 🔑 Kalıcı Giriş (token yenileme yok)
+
+1. `tools/KALICI_ANAHTAR_OLUSTUR.bat` dosyasına çift tıkla, açılan sayfada Epic hesabınla giriş yap.
+2. Panoya kopyalanan değeri GitHub → Settings → Secrets → Actions'a `EPIC_DEVICE_AUTH` adıyla yapıştır (2. hesap `EPIC_DEVICE_AUTH_1`, 3. hesap `EPIC_DEVICE_AUTH_2`).
+
+Bu anahtarların süresi dolmaz (Epic şifresi değişmedikçe). Yeni sezon açılınca `season.json` da kendiliğinden güncellenir.
+
+## 💾 Akıllı Depolama
+
+* İçeriği değişmeyen skor dosyaları yeniden yüklenmez (`depolama.py`), her gece sadece değişen sayfalar gider.
+* JSON boşluksuz yazılır, dosyalar yaklaşık yarı boyutta.
+* Depo her gece geçmişsiz tek commit olarak kalır, eski sezonlar otomatik silinir.
+* Actions artifact'leri 1 gün sonra silinir.
