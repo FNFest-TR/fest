@@ -38,6 +38,7 @@ jobs:
       - name: Setlistleri cek
         env:
           EPIC_DEVICE_AUTH: ${{ secrets.EPIC_DEVICE_AUTH }}
+          EPIC_DEVICE_CLIENT: ${{ secrets.EPIC_DEVICE_CLIENT }}
         run: |
           python setlists.py
           mkdir -p "$RUNNER_TEMP/songs" && cp songs/*.json "$RUNNER_TEMP/songs/"
