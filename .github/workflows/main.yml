@@ -22,9 +22,7 @@ jobs:
         with:
           sparse-checkout: |
             actions.py
-            setlists.py
             season.json
-            songs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v6
         with:
@@ -36,20 +34,10 @@ jobs:
           EPIC_REFRESH_TOKEN: ${{ secrets.EPIC_REFRESH_TOKEN }}
           EPIC_BASIC_AUTH: ${{ secrets.EPIC_BASIC_AUTH }}
         run: python actions.py --sezon-bul
-      - name: Gunun setlistleri (Daily Vibes, Spotlight, Festival Selects)
-        continue-on-error: true   # setlist alinamazsa skorlar yine de cekilsin
-        env:
-          EPIC_DEVICE_AUTH: ${{ secrets.EPIC_DEVICE_AUTH }}
-        run: python setlists.py
       - uses: actions/upload-artifact@v5
         with:
           name: season-json
           path: season.json
-          retention-days: 1
-      - uses: actions/upload-artifact@v5
-        with:
-          name: setlists
-          path: songs/
           retention-days: 1
 
   scrape:
@@ -175,12 +163,6 @@ jobs:
         with:
           name: season-json
           path: .
-
-      - uses: actions/download-artifact@v5
-        continue-on-error: true
-        with:
-          name: setlists
-          path: songs/
 
       - name: Sadece degisen skorlari al
         env:
