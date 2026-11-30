@@ -384,8 +384,8 @@ def sezon_bul():
         print(f"Sezon degismedi: {mevcut}")
         return
     print(f"YENI SEZON: {mevcut} -> {yeni}")
-    cfg["seasons"] = [yeni]
-    cfg["keep"] = [yeni]
+    cfg["seasons"] = [yeni]            # sadece guncel sezon taranir
+    cfg["keep"] = [mevcut, yeni]       # bir onceki sezonun son hali de saklanir (yer daralirsa gece isi siler)
     with open("season.json", "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
 

@@ -189,6 +189,25 @@ jobs:
             done
           fi
 
+      - name: Yer daralirsa onceki sezonu sil
+        run: |
+          # Sinir season.json'daki "max_mb" (varsayilan 2500 MB). Asilirsa en eski sezon silinir, guncel sezon hep kalir.
+          python3 - <<'PY'
+          import json, os, shutil
+          cfg = json.load(open("season.json"))
+          sinir = int(cfg.get("max_mb", 2500))
+          def boyut():
+              return sum(os.path.getsize(os.path.join(k, f)) for k, _, fs in os.walk("leaderboards") for f in fs) / 1e6
+          sezonlar = sorted((int(d[6:]) for d in os.listdir("leaderboards") if d.startswith("season") and d[6:].isdigit()))
+          print(f"Skor verisi: {boyut():.0f} MB / sinir {sinir} MB, sezonlar: {sezonlar}")
+          while len(sezonlar) > 1 and boyut() > sinir:
+              eski = sezonlar.pop(0)
+              shutil.rmtree(f"leaderboards/season{eski}")
+              cfg["keep"] = [k for k in cfg.get("keep", []) if k != eski]
+              print(f"Yer daraldi, season{eski} silindi. Kalan: {boyut():.0f} MB")
+          json.dump(cfg, open("season.json", "w"), indent=2)
+          PY
+
       - name: Gecmissiz tek commit olarak yukle
         run: |
           git config --global user.name "Onur Ekici"
