@@ -378,6 +378,73 @@ def dosya_sil():
     return jsonify(ok=True)
 
 
+# --- skor tablosu (sifreli leaderboards dosyalarini coz) ---
+ZORLUK = {0: "Kolay", 1: "Orta", 2: "Zor", 3: "Uzman"}
+
+
+def fernet_al():
+    from cryptography.fernet import Fernet
+    k = cfg.get("veri_anahtari")
+    if not k:
+        raise Hata("Veri anahtarı girilmemiş. Sunucu sekmesinden DATA_ENCRYPTION_KEY değerini gir.", 409)
+    return Fernet(k.encode())
+
+
+@app.put("/api/ayarlar/veri-anahtari")
+@api
+def veri_anahtari():
+    from cryptography.fernet import Fernet
+    k = (govde().get("anahtar") or "").strip()
+    try:
+        Fernet(k.encode())
+    except (ValueError, TypeError):
+        raise Hata("Bu geçerli bir şifreleme anahtarı değil (44 karakter, = ile biter).")
+    cfg["veri_anahtari"] = k
+    save_cfg()
+    return jsonify(ok=True)
+
+
+def skor_dosyasi(f, yol):
+    from cryptography.fernet import InvalidToken
+    r = gh("GET", f"/repos/{REPO}/contents/{yol}")
+    if r.status_code == 404:
+        return None
+    if not r.ok:
+        raise Hata(f"GitHub {r.status_code}")
+    j = r.json()
+    ham = base64.b64decode(j["content"]) if j.get("content") else \
+        base64.b64decode(ghj("GET", f"/repos/{REPO}/git/blobs/{j['sha']}")["content"])
+    try:
+        return json.loads(f.decrypt(ham))
+    except InvalidToken:
+        raise Hata("Dosya çözülemedi: veri anahtarı yanlış.", 409)
+
+
+@app.get("/api/skor")
+@api
+def skor():
+    """leaderboards/seasonX/sarki/Enstruman_N.json -> o enstrumanin tum sayfalari tek tablo."""
+    from concurrent.futures import ThreadPoolExecutor
+    yol = request.args.get("yol", "").strip("/")
+    parca = yol.split("/")
+    if len(parca) != 4 or parca[0] != "leaderboards" or not parca[3].endswith(".json"):
+        raise Hata("Skor dosyası değil")
+    enstruman = parca[3].rsplit("_", 1)[0]
+    klasor = "/".join(parca[:3])
+    f = fernet_al()
+    with ThreadPoolExecutor(5) as ex:
+        sayfalar = list(ex.map(lambda n: skor_dosyasi(f, f"{klasor}/{enstruman}_{n}.json"), range(5)))
+    satirlar = []
+    for s in sayfalar:
+        for e in (s or {}).get("entries", []):
+            b = e.get("best_run") or {}
+            satirlar.append({"sira": e.get("rank"), "oyuncu": e.get("userName"), "skor": b.get("score"),
+                             "dogruluk": b.get("accuracy"), "yildiz": b.get("stars"), "fc": b.get("fullcombo"),
+                             "zorluk": ZORLUK.get(b.get("difficulty"), b.get("difficulty"))})
+    satirlar.sort(key=lambda x: (x["sira"] is None, x["sira"] or 0))
+    return jsonify(sezon=parca[1], sarki=parca[2], enstruman=enstruman, satirlar=satirlar)
+
+
 # --- secret'lar + Epic anahtari ---
 @app.get("/api/secrets")
 @api
@@ -623,6 +690,7 @@ def sunucu():
         ram_toplam=mem.get("MemTotal", 0), ram_bos=mem.get("MemAvailable", 0),
         disk_toplam=disk.total, disk_bos=disk.free, uptime_sn=int(up), servisler=servisler,
         terminal_dizin=terminal["dizin"],
+        veri_anahtari=bool(cfg.get("veri_anahtari")),
     )
 
 

@@ -46,7 +46,7 @@ a{color:var(--vurgu)}
 /* ---------- sahne isiklari (arka plan) ---------- */
 .isiklar{position:fixed;inset:0;z-index:-1;overflow:hidden;background:
   radial-gradient(120% 80% at 50% 120%,var(--zemin2) 0%,transparent 60%),var(--zemin);transition:background .6s}
-.isiklar i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(80px);opacity:.7}
+.isiklar i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(80px);opacity:.5}
 .isiklar i:nth-child(1){background:var(--isik1);left:-18vmax;top:-20vmax;animation:sur1 26s ease-in-out infinite alternate}
 .isiklar i:nth-child(2){background:var(--isik2);right:-30vmax;top:20vh;opacity:.5;animation:sur2 31s ease-in-out infinite alternate}
 .isiklar i:nth-child(3){background:var(--isik3);left:10vw;bottom:-40vmax;opacity:.42;animation:sur3 37s ease-in-out infinite alternate}
@@ -150,6 +150,21 @@ pre.cikti{margin:0;padding:14px 16px;font:12.5px/1.55 var(--mono);white-space:pr
 .cubuk{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}
 .cubuk i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--vurgu),var(--vurgu2))}
 
+/* ---------- skor tablosu ---------- */
+.skor-ust{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.08);flex-wrap:wrap}
+.skor-ust .baslik{flex:1;min-width:160px}
+.skor-ust .baslik b{display:block;font:700 17px/1.2 var(--display)}
+.skor-ust .baslik span{color:var(--soluk);font-size:13px}
+.skor-ust input{max-width:220px;padding:8px 12px}
+.tablo-kap{max-height:65vh;overflow:auto}
+table.skor{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.skor th{position:sticky;top:0;background:color-mix(in srgb,var(--zemin) 92%,#fff 8%);color:var(--soluk);font-weight:600;font-size:12px;text-align:left;padding:9px 12px;white-space:nowrap}
+table.skor td{padding:9px 12px;border-top:1px solid rgba(255,255,255,.06);white-space:nowrap}
+table.skor td.sag,table.skor th.sag{text-align:right}
+table.skor tr.ilk3 td:first-child{color:var(--vurgu);font-weight:700}
+table.skor .fc{color:var(--yesil);font-weight:700}
+.yildiz{color:var(--amber);letter-spacing:-1px}
+
 /* ---------- tema secici ---------- */
 .temalar{display:flex;gap:10px;padding:14px 16px;overflow-x:auto}
 .temalar button{flex:none;border:1px solid var(--kenar);background:var(--cam-kalin);border-radius:18px;padding:8px 12px 8px 8px;cursor:pointer;
@@ -242,6 +257,19 @@ pre.cikti{margin:0;padding:14px 16px;font:12.5px/1.55 var(--mono);white-space:pr
       <div class="grup cam" id="dosyaListe"></div>
       <p style="margin:14px 4px"><button class="btn" onclick="yeniDosya()">Yeni dosya</button></p>
     </div>
+    <div id="skorGorunum" hidden>
+      <div class="yol" id="yol3"></div>
+      <div class="cam grup">
+        <div class="skor-ust">
+          <div class="baslik"><b id="skorBaslik"></b><span id="skorAlt"></span></div>
+          <input id="skorAra" placeholder="Oyuncu ara" autocomplete="off">
+          <button class="btn kucuk" onclick="hamGoster()">Ham dosya</button>
+        </div>
+        <div class="tablo-kap"><table class="skor"><thead><tr>
+          <th>Sıra</th><th>Oyuncu</th><th class="sag">Skor</th><th class="sag">Doğruluk</th><th>Yıldız</th><th>FC</th><th>Zorluk</th>
+        </tr></thead><tbody id="skorGovde"></tbody></table></div>
+      </div>
+    </div>
     <div id="duzenleyici" hidden>
       <div class="yol" id="yol2"></div>
       <div class="editor-kap cam">
@@ -280,6 +308,7 @@ pre.cikti{margin:0;padding:14px 16px;font:12.5px/1.55 var(--mono);white-space:pr
         <div class="grup cam">
           <div class="satir"><div class="esnek"><div class="baslik">Paneli güncelle</div><div class="alt">Repodaki en son panel sürümünü kurar</div></div><button class="btn kucuk" onclick="panelGuncelle()">Güncelle</button></div>
           <div class="satir"><div class="esnek"><div class="baslik">Yeniden başlat</div></div><button class="btn kucuk" onclick="panelYeniden()">Başlat</button></div>
+          <div class="satir tikla" onclick="veriAnahtariSayfa()"><div class="esnek"><div class="baslik">Veri anahtarı</div><div class="alt" id="veriAnahtarDurum">Skor dosyalarını tablo olarak göstermek için</div></div></div>
           <div class="satir tikla" onclick="sifreSayfa()"><div class="esnek"><div class="baslik">Şifreyi değiştir</div></div></div>
           <div class="satir tikla" onclick="tokenSayfa()"><div class="esnek"><div class="baslik">GitHub token'ı değiştir</div></div></div>
           <div class="satir tikla" onclick="cikisYap()"><div class="esnek"><div class="baslik kotu">Çıkış yap</div></div></div>
@@ -512,7 +541,7 @@ function yolCiz(hedef, yol, sonDosya) {
   $(hedef).innerHTML = h;
 }
 async function klasorAc(yol) {
-  acikDosya = null; kodYol = yol; $('#duzenleyici').hidden = true; $('#tarayici').hidden = false;
+  acikDosya = null; skorYol = null; kodYol = yol; $('#duzenleyici').hidden = true; $('#skorGorunum').hidden = true; $('#tarayici').hidden = false;
   yolCiz('#yol', yol);
   $('#dosyaListe').innerHTML = '<div class="bos">Yükleniyor…</div>';
   const d = await dene(() => istek('/api/dosyalar?yol=' + encodeURIComponent(yol))); if (!d) return;
@@ -521,14 +550,59 @@ async function klasorAc(yol) {
     <span style="width:20px;text-align:center;color:${o.tur === 'dir' ? 'var(--vurgu)' : 'var(--soluk)'}">${o.tur === 'dir' ? '▸' : '·'}</span>
     <div class="esnek"><div class="baslik">${esc(o.ad)}</div></div><span class="gri" style="font-size:12px">${o.tur === 'dir' ? '' : boyut(o.boyut)}</span></div>`).join('') || '<div class="bos">Klasör boş.</div>';
 }
-async function dosyaAc(yol) { const d = await dene(() => istek('/api/dosyalar?yol=' + encodeURIComponent(yol))); if (d) dosyaGoster(d); }
+const SKOR_YOLU = /^leaderboards\/season\d+\/[^/]+\/[^/]+_\d+\.json$/;
+const ENSTRUMAN = {Solo_Guitar: 'Gitar', Solo_Bass: 'Bass', Solo_Drums: 'Bateri', Solo_Vocals: 'Vokal', Solo_PeripheralGuitar: 'Pro Gitar',
+  Solo_PeripheralBass: 'Pro Bass', Solo_PeripheralDrums: 'Pro Bateri', Solo_PeripheralCymbals: 'Pro Zil', Solo_PeripheralVocals: 'Pro Vokal'};
+let skorVeri = [], skorYol = null;
+async function dosyaAc(yol, ham) {
+  if (!ham && SKOR_YOLU.test(yol)) return skorAc(yol);
+  const d = await dene(() => istek('/api/dosyalar?yol=' + encodeURIComponent(yol))); if (d) dosyaGoster(d);
+}
+async function skorAc(yol) {
+  skorYol = yol; acikDosya = {yol, skor: true};
+  $('#tarayici').hidden = true; $('#duzenleyici').hidden = true; $('#skorGorunum').hidden = false;
+  yolCiz('#yol3', yol, true);
+  $('#skorBaslik').textContent = 'Yükleniyor…'; $('#skorAlt').textContent = ''; $('#skorGovde').innerHTML = '';
+  let v;
+  try { v = await istek('/api/skor?yol=' + encodeURIComponent(yol)); }
+  catch (e) {
+    $('#skorBaslik').textContent = 'Tablo gösterilemedi';
+    $('#skorAlt').innerHTML = esc(e.message) + (e.message.includes('anahtar') ? ' <a href="#" onclick="event.preventDefault();veriAnahtariSayfa()">Anahtarı gir</a>' : '');
+    return;
+  }
+  skorVeri = v.satirlar;
+  $('#skorBaslik').textContent = `${v.sarki} · ${ENSTRUMAN[v.enstruman] || v.enstruman}`;
+  $('#skorAlt').textContent = `Sezon ${v.sezon.replace('season', '')}, ${v.satirlar.length} oyuncu`;
+  $('#skorAra').value = ''; skorCiz();
+}
+function skorCiz() {
+  const q = $('#skorAra').value.trim().toLocaleLowerCase('tr');
+  const liste = q ? skorVeri.filter(r => (r.oyuncu || '').toLocaleLowerCase('tr').includes(q)) : skorVeri;
+  $('#skorGovde').innerHTML = liste.map(r => `<tr class="${r.sira <= 3 ? 'ilk3' : ''}">
+    <td>${r.sira ?? ''}</td><td>${esc(r.oyuncu || 'Gizli')}</td>
+    <td class="sag">${r.skor != null ? r.skor.toLocaleString('tr-TR') : ''}</td>
+    <td class="sag">${r.dogruluk != null ? '%' + r.dogruluk : ''}</td>
+    <td class="yildiz" title="${r.yildiz ?? ''} yıldız">${r.yildiz ? r.yildiz + ' ★' : ''}</td>
+    <td>${r.fc ? '<span class="fc">FC</span>' : ''}</td><td>${esc(r.zorluk ?? '')}</td></tr>`).join('')
+    || `<tr><td colspan="7" class="gri" style="padding:18px">${q ? 'Bu isimde oyuncu yok.' : 'Bu tabloda kayıt yok.'}</td></tr>`;
+}
+$('#skorAra').oninput = skorCiz;
+function hamGoster() { if (skorYol) { $('#skorGorunum').hidden = true; dosyaAc(skorYol, true); } }
+function veriAnahtariSayfa() {
+  sayfaAc(`<h3>Veri anahtarı</h3><p class="not" style="margin:6px 2px 10px">GitHub'daki <b>DATA_ENCRYPTION_KEY</b> değerini yapıştır. Sadece bu sunucuda saklanır; skor dosyalarını tablo olarak göstermek için kullanılır.</p>
+    <form id="vaForm"><input id="vaGir" type="password" autocomplete="off" spellcheck="false" style="font-family:var(--mono)" placeholder="…=">
+    <p><button class="btn ana" style="width:100%;margin-top:14px">Kaydet</button></p></form>`);
+  $('#vaForm').onsubmit = async e => { e.preventDefault();
+    if (await dene(() => istek('/api/ayarlar/veri-anahtari', {method: 'PUT', body: {anahtar: $('#vaGir').value}}), 'Veri anahtarı kaydedildi') !== undefined) {
+      sayfaKapat(); $('#veriAnahtarDurum').textContent = 'Kayıtlı'; if (skorYol && !$('#skorGorunum').hidden) skorAc(skorYol); } };
+}
 function mod(ad) {
   const u = ad.split('.').pop().toLowerCase();
   return {py: 'python', yml: 'yaml', yaml: 'yaml', json: {name: 'javascript', json: true}, js: 'javascript', ts: 'javascript',
     sh: 'shell', bat: 'shell', html: 'htmlmixed', css: 'css', md: 'markdown', xml: 'xml'}[u] || null;
 }
 function dosyaGoster(d) {
-  acikDosya = d; $('#tarayici').hidden = true; $('#duzenleyici').hidden = false;
+  acikDosya = d; $('#tarayici').hidden = true; $('#skorGorunum').hidden = true; $('#duzenleyici').hidden = false;
   yolCiz('#yol2', d.yol, true); $('#dosyaAd').textContent = d.yol;
   const metin = d.ikili ? '// Bu dosya ikili (binary) ya da şifreli; metin olarak düzenlenemez.' : d.icerik;
   if (!editor && !window.CodeMirror) {  // CDN yuklenemezse duz metin editoru
@@ -610,6 +684,7 @@ async function sunucuYukle() {
     <div class="satir"><div class="esnek">Yük</div><span class="gri">${s.yuk.join('  ')}</span></div>
     ${Object.entries(s.servisler).map(([k, v]) => `<div class="satir"><span class="nokta ${v === 'active' ? 'iyi' : 'kotu'}"></span><div class="esnek">${esc(k)}</div><span class="gri">${v === 'active' ? 'çalışıyor' : esc(v)}</span></div>`).join('')}`;
   $('#termDizin').textContent = s.terminal_dizin;
+  $('#veriAnahtarDurum').textContent = s.veri_anahtari ? 'Kayıtlı, skor dosyaları tablo olarak açılır' : 'Girilmedi: skor dosyalarını tablo olarak göstermek için gir';
   androidYukle();
 }
 const gecmis = []; let gecmisI = 0;
