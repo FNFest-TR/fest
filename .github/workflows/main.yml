@@ -203,7 +203,7 @@ jobs:
           git checkout --orphan gecici_dal
           git read-tree --empty   # index'i tamamen bosalt
 
-          git add .github/ tools/ panel/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
+          git add .github/ tools/ panel/ android/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
           git commit -m "Temel repo dosyalari"
 
           # Skorlari parca parca gecici "yeni" dalina yukle (buyuk push hatasi olmaz)

@@ -95,3 +95,9 @@ curl -fsSL https://raw.githubusercontent.com/FNFest-TR/fest/main/panel/kur.sh | 
 Komutun sonunda yazan `https://...sslip.io` adresini aç, GitHub token'ını yapıştır ve panel şifreni belirle.
 Panelden: iş akışlarını çalıştırma/kapatma, logları okuma, repodaki kodu düzenleme, secret'ları yönetme,
 Epic anahtarlarını tek tıkla üretme, sunucu durumu ve root terminal.
+
+## 📱 Android Uygulaması
+
+Panelde **Sunucu > Android uygulaması > Derle**. İlk derlemede imza anahtarı otomatik oluşturulur, derleme ~3 dakika sürer.
+Sonra aynı yerden **İndir** ile APK'yı telefona indirip kur. Uygulama ilk açılışta panel adresini sorar (ör. `panel.ekicionur.com`).
+Telefonda Chrome'dan "Ana ekrana ekle" ile de uygulama gibi kullanılabilir.

@@ -26,9 +26,10 @@ echo "==> Panel indiriliyor"
 mkdir -p "$DIR"
 curl -fsSL "$RAW/panel.py" -o "$DIR/panel.py"
 curl -fsSL "$RAW/arayuz.html" -o "$DIR/arayuz.html"
+for f in ikon-192.png ikon-512.png; do curl -fsSL "$RAW/$f" -o "$DIR/$f"; done
 [ -d "$DIR/venv" ] || python3 -m venv "$DIR/venv"
 "$DIR/venv/bin/pip" install -q --upgrade pip
-"$DIR/venv/bin/pip" install -q flask requests pynacl waitress
+"$DIR/venv/bin/pip" install -q flask requests pynacl waitress cryptography
 
 id fest-panel >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin -d "$DIR" fest-panel
 chown -R fest-panel: "$DIR"

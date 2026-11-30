@@ -5,7 +5,9 @@ Arayuz: arayuz.html (tek sayfa). Bu dosya JSON API + giris/kurulum.
 Ayarlar: /opt/fest-panel/config.json (izin 600)
 """
 import base64
+import io
 import json
+import zipfile
 import os
 import secrets
 import shutil
@@ -16,7 +18,7 @@ from datetime import timedelta
 from functools import wraps
 
 import requests
-from flask import Flask, jsonify, request, send_file, session
+from flask import Flask, Response, jsonify, request, send_file, session
 from nacl import encoding, public
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -108,6 +110,27 @@ denemeler = {}  # ip -> [sayi, kilit_bitis]
 @app.get("/")
 def index():
     return send_file(os.path.join(BURASI, "arayuz.html"))
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return jsonify(name="FNFest Panel", short_name="FNFest", start_url="/", scope="/", display="standalone",
+                   background_color="#061521", theme_color="#061521",
+                   icons=[{"src": "/ikon-192.png", "sizes": "192x192", "type": "image/png"},
+                          {"src": "/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}])
+
+
+@app.get("/ikon-<int:n>.png")
+def ikon(n):
+    if n not in (192, 512):
+        return "", 404
+    return send_file(os.path.join(BURASI, f"ikon-{n}.png"), max_age=86400)
+
+
+@app.get("/sw.js")
+def sw():
+    # Sadece "uygulama olarak yukle" icin gerekli; veri onbelleklenmez
+    return Response("self.addEventListener('fetch', () => {});", mimetype="application/javascript")
 
 
 @app.get("/api/durum")
@@ -488,6 +511,83 @@ def sezon_yaz():
     return jsonify(ok=True)
 
 
+# ================= android uygulamasi =================
+ANDROID_WF = "android.yml"
+
+
+def imza_hazirla():
+    """Ilk seferde APK imza anahtari uretir ve GitHub secret'ina koyar (guncellemeler ayni imzayla gelsin)."""
+    var = {x["name"] for x in ghj("GET", f"/repos/{REPO}/actions/secrets", params={"per_page": 100}).get("secrets", [])}
+    if {"ANDROID_KEYSTORE", "ANDROID_KEYSTORE_PASS"} <= var:
+        return
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives.serialization import pkcs12
+    from cryptography.x509.oid import NameOID
+    import datetime
+    anahtar = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    ad = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "FNFest Panel")])
+    simdi = datetime.datetime.now(datetime.timezone.utc)
+    sertifika = (x509.CertificateBuilder().subject_name(ad).issuer_name(ad).public_key(anahtar.public_key())
+                 .serial_number(x509.random_serial_number()).not_valid_before(simdi)
+                 .not_valid_after(simdi + datetime.timedelta(days=365 * 30)).sign(anahtar, hashes.SHA256()))
+    sifre = secrets.token_urlsafe(24)
+    p12 = pkcs12.serialize_key_and_certificates(b"fnfest", anahtar, sertifika, None,
+                                                serialization.BestAvailableEncryption(sifre.encode()))
+    yedek = os.path.join(os.path.dirname(CONFIG_PATH), "android-imza.p12")
+    with open(yedek, "wb") as f:
+        f.write(p12)
+    os.chmod(yedek, 0o600)
+    cfg["android_imza_sifre"] = sifre
+    save_cfg()
+    secret_kaydet("ANDROID_KEYSTORE", base64.b64encode(p12).decode())
+    secret_kaydet("ANDROID_KEYSTORE_PASS", sifre)
+
+
+def son_apk():
+    a = ghj("GET", f"/repos/{REPO}/actions/artifacts", params={"name": "fnfest-panel-apk", "per_page": 1})
+    a = [x for x in a.get("artifacts", []) if not x.get("expired")]
+    return a[0] if a else None
+
+
+@app.get("/api/android")
+@api
+def android_durum():
+    r = gh("GET", f"/repos/{REPO}/actions/workflows/{ANDROID_WF}/runs", params={"per_page": 1})
+    if r.status_code == 404:
+        raise Hata("android.yml iş akışı repoda yok. Güncel dosyaları repoya yükle.")
+    runs = r.json().get("workflow_runs", []) if r.ok else []
+    apk = son_apk()
+    return jsonify(calisma=run_ozet(runs[0]) if runs else None,
+                   apk={"tarih": apk["created_at"], "boyut": apk["size_in_bytes"]} if apk else None)
+
+
+@app.post("/api/android/derle")
+@api
+def android_derle():
+    imza_hazirla()
+    ghj("POST", f"/repos/{REPO}/actions/workflows/{ANDROID_WF}/dispatches", json={"ref": "main"})
+    return jsonify(ok=True)
+
+
+@app.get("/indir/android.apk")
+def android_indir():
+    if not session.get("ok"):
+        return "Giris gerekli", 401
+    apk = son_apk()
+    if not apk:
+        return "APK yok, once panelden derle.", 404
+    r = gh("GET", f"/repos/{REPO}/actions/artifacts/{apk['id']}/zip", allow_redirects=True)
+    if not r.ok:
+        return f"APK indirilemedi ({r.status_code})", 502
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        ad = next(n for n in z.namelist() if n.endswith(".apk"))
+        veri = z.read(ad)
+    return Response(veri, mimetype="application/vnd.android.package-archive",
+                    headers={"Content-Disposition": 'attachment; filename="FNFest-Panel.apk"'})
+
+
 # ================= sunucu =================
 def _oku(p):
     try:
@@ -562,15 +662,16 @@ def terminal_calistir():
 @api
 def panel_guncelle():
     """panel.py ve arayuz.html'i repodan indirip servisi yeniden baslatir."""
-    for ad in ("panel.py", "arayuz.html"):
+    dosyalar = ("panel.py", "arayuz.html", "ikon-192.png", "ikon-512.png")
+    for ad in dosyalar:
         r = requests.get(f"{RAW}/{ad}", timeout=30)
         if r.status_code != 200:
             raise Hata(f"{ad} indirilemedi ({r.status_code})")
         if ad == "panel.py":
             compile(r.text, ad, "exec")  # bozuk dosyayla servisi dusurme
-        with open(os.path.join(BURASI, ad + ".yeni"), "w", encoding="utf-8") as f:
-            f.write(r.text)
-    for ad in ("panel.py", "arayuz.html"):
+        with open(os.path.join(BURASI, ad + ".yeni"), "wb") as f:
+            f.write(r.content)
+    for ad in dosyalar:
         os.replace(os.path.join(BURASI, ad + ".yeni"), os.path.join(BURASI, ad))
     yeniden_baslat()
     return jsonify(ok=True)
