@@ -17,15 +17,20 @@ import webbrowser
 
 ACC = "https://account-public-service-prod.ol.epicgames.com/account/api"
 SWITCH = base64.b64encode(b"98f7e42c2e3a4f86a74eb43fbb41ed39:0a2449a2-001a-451e-afec-3e812901c4d7").decode()
-IOS = base64.b64encode(b"3446cd72694c4a4485d81b77adbb2141:9209d4a5e25a457fb9b07489d313b41a").decode()
+# fortniteAndroidGameClient: DeviceAuthGenerator ve rebootpy de bunu kullaniyor
+ANDROID = base64.b64encode(b"3f69e56c7649492c8cc29f1af08a8a12:b51ee9cb12234f50a69efa67ef53812e").decode()
 REPO_SECRETS = "https://github.com/FNFest-TR/fest/settings/secrets/actions"
 
 
-def call(url, auth, form=None, method="POST"):
-    data = urllib.parse.urlencode(form).encode() if form is not None else (b"" if method == "POST" else None)
+def call(url, auth, form=None, method="POST", as_json=False):
+    if as_json:
+        data, ctype = b"{}", "application/json"
+    else:
+        data = urllib.parse.urlencode(form or {}).encode() if method == "POST" else None
+        ctype = "application/x-www-form-urlencoded"
     req = urllib.request.Request(url, data=data, method=method, headers={
         "Authorization": auth,
-        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Type": ctype,
     })
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -42,7 +47,7 @@ def main():
     st, cc = call(f"{ACC}/oauth/token", f"basic {SWITCH}", {"grant_type": "client_credentials"})
     if st != 200:
         sys.exit(f"Epic'e baglanilamadi ({st}): {cc}")
-    st, dev = call(f"{ACC}/oauth/deviceAuthorization", f"bearer {cc['access_token']}", {"prompt": "login"})
+    st, dev = call(f"{ACC}/oauth/deviceAuthorization", f"bearer {cc['access_token']}")
     if st != 200:
         sys.exit(f"Giris linki alinamadi ({st}): {dev}")
 
@@ -55,21 +60,28 @@ def main():
     deadline = time.time() + int(dev.get("expires_in", 600))
     tok = None
     while time.time() < deadline:
-        time.sleep(int(dev.get("interval", 5)))
+        time.sleep(max(10, int(dev.get("interval", 10))))
         st, tok = call(f"{ACC}/oauth/token", f"basic {SWITCH}",
                        {"grant_type": "device_code", "device_code": dev["device_code"]})
         if st == 200:
             break
-        print("  giris bekleniyor...", end="\r")
+        hata = tok.get("errorCode", "")
+        if hata.endswith("authorization_pending") or hata.endswith("not_found"):
+            print("  giris bekleniyor...", end="\r")
+            continue
+        if hata.endswith("corrective_action_required"):
+            sys.exit("Epic hesabinda onay bekleyen bir islem var (dogum tarihi / sozlesme). "
+                     "epicgames.com'a bu hesapla girip onayla, sonra tekrar calistir.")
+        sys.exit(f"Giris hatasi ({st}): {tok}")
     else:
         sys.exit("Sure doldu, tekrar calistir.")
 
     # 3) iOS istemcisine gec ve kalici anahtari olustur
     st, ex = call(f"{ACC}/oauth/exchange", f"bearer {tok['access_token']}", method="GET")
-    st, ios = call(f"{ACC}/oauth/token", f"basic {IOS}", {"grant_type": "exchange_code", "exchange_code": ex["code"]})
+    st, ios = call(f"{ACC}/oauth/token", f"basic {ANDROID}", {"grant_type": "exchange_code", "exchange_code": ex["code"]})
     if st != 200:
         sys.exit(f"Hesap dogrulanamadi ({st}): {ios}")
-    st, da = call(f"{ACC}/public/account/{ios['account_id']}/deviceAuth", f"bearer {ios['access_token']}")
+    st, da = call(f"{ACC}/public/account/{ios['account_id']}/deviceAuth", f"bearer {ios['access_token']}", as_json=True)
     if st != 200:
         sys.exit(f"Anahtar olusturulamadi ({st}): {da}")
 

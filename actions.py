@@ -43,8 +43,8 @@ DATA_ENCRYPTION_KEY = os.getenv("DATA_ENCRYPTION_KEY")
 # Kalici giris: device auth (suresi dolmaz). JSON {"account_id","device_id","secret"}
 # veya "accountId:deviceId:secret". Varsa refresh token yerine bu kullanilir.
 EPIC_DEVICE_AUTH = os.getenv("EPIC_DEVICE_AUTH")
-# Device auth'un olusturuldugu istemci (fortniteIOSGameClient)
-IOS_BASIC_AUTH = "MzQ0NmNkNzI2OTRjNGE0NDg1ZDgxYjc3YWRiYjIxNDE6OTIwOWQ0YTVlMjVhNDU3ZmI5YjA3NDg5ZDMxM2I0MWE="
+# Device auth'un olusturuldugu istemci (fortniteAndroidGameClient, DeviceAuthGenerator ile ayni)
+DEVICE_CLIENT_AUTH = "M2Y2OWU1NmM3NjQ5NDkyYzhjYzI5ZjFhZjA4YThhMTI6YjUxZWU5Y2IxMjIzNGY1MGE2OWVmYTY3ZWY1MzgxMmU="
 
 def parse_device_auth(raw):
     raw = (raw or "").strip()
@@ -52,6 +52,9 @@ def parse_device_auth(raw):
         return None
     try:
         d = json.loads(raw)
+        # DeviceAuthGenerator dosyasi: {"email": {...}} -> ilk hesabi al
+        if "secret" not in d and len(d) >= 1:
+            d = next(iter(d.values()))
         return {
             "account_id": d.get("account_id") or d.get("accountId"),
             "device_id": d.get("device_id") or d.get("deviceId"),
@@ -153,7 +156,7 @@ def refresh_token_if_needed():
     global ACCESS_TOKEN, ACCOUNT_ID, TOKEN_EXPIRY_TIME
     device = parse_device_auth(EPIC_DEVICE_AUTH)
     if device:
-        basic = IOS_BASIC_AUTH
+        basic = DEVICE_CLIENT_AUTH
         form = {"grant_type": "device_auth", **device, "token_type": "eg1"}
     else:
         _load_token_ini_if_needed()

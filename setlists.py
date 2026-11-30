@@ -48,7 +48,7 @@ def load_ini_values(path: str = "token.ini") -> Dict[str, str]:
     return out
 
 
-IOS_BASIC_AUTH = "MzQ0NmNkNzI2OTRjNGE0NDg1ZDgxYjc3YWRiYjIxNDE6OTIwOWQ0YTVlMjVhNDU3ZmI5YjA3NDg5ZDMxM2I0MWE="
+DEVICE_CLIENT_AUTH = "M2Y2OWU1NmM3NjQ5NDkyYzhjYzI5ZjFhZjA4YThhMTI6YjUxZWU5Y2IxMjIzNGY1MGE2OWVmYTY3ZWY1MzgxMmU="
 
 
 def parse_device_auth(raw: str) -> Optional[Dict[str, str]]:
@@ -57,6 +57,9 @@ def parse_device_auth(raw: str) -> Optional[Dict[str, str]]:
         return None
     try:
         d = json.loads(raw)
+        # DeviceAuthGenerator dosyasi: {"email": {...}} -> ilk hesabi al
+        if "secret" not in d and len(d) >= 1:
+            d = next(iter(d.values()))
         return {
             "account_id": d.get("account_id") or d.get("accountId"),
             "device_id": d.get("device_id") or d.get("deviceId"),
@@ -71,7 +74,7 @@ def parse_device_auth(raw: str) -> Optional[Dict[str, str]]:
 
 def get_timeline(basic_auth_b64: str, refresh_token: str, device: Optional[Dict[str, str]] = None) -> dict:
     if device:
-        basic_auth_b64 = IOS_BASIC_AUTH
+        basic_auth_b64 = DEVICE_CLIENT_AUTH
         oauth_data = {"grant_type": "device_auth", **device}
     else:
         oauth_data = {"grant_type": "refresh_token", "refresh_token": refresh_token}
