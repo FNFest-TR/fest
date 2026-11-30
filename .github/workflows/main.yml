@@ -9,52 +9,91 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+concurrency:
+  group: skor-sorgulama
+  cancel-in-progress: false
+
 jobs:
+  sezon:
+    name: Sezon Kontrolu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            actions.py
+            season.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - run: pip install requests cryptography
+      - name: Yeni sezon acildi mi?
+        env:
+          EPIC_DEVICE_AUTH: ${{ secrets.EPIC_DEVICE_AUTH }}
+          EPIC_REFRESH_TOKEN: ${{ secrets.EPIC_REFRESH_TOKEN }}
+          EPIC_BASIC_AUTH: ${{ secrets.EPIC_BASIC_AUTH }}
+        run: python actions.py --sezon-bul
+      - uses: actions/upload-artifact@v5
+        with:
+          name: season-json
+          path: season.json
+          retention-days: 1
+
   scrape:
     name: ${{ matrix.gorunen_isim }}
+    needs: sezon
     runs-on: ubuntu-latest
     strategy:
-      max-parallel: 3 # Tüm enstrümanlar için limiti artırdık
+      # 4 hesap: siradaki 4 sorgu her zaman farkli hesaplarla ayni anda calisir
+      max-parallel: 4
+      fail-fast: false
       matrix:
         include:
           - instrument: 'Solo_Guitar'
+            device_secret: 'EPIC_DEVICE_AUTH'
             token_secret: 'EPIC_REFRESH_TOKEN'
-            gorunen_isim: 'Gitar Sorgusu'
+            gorunen_isim: 'Gitar Sorgusu (1. hesap)'
 
           - instrument: 'Solo_Bass'
-            token_secret: 'EPIC_REFRESH_TOKEN'
-            gorunen_isim: 'Bass Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_1'
+            token_secret: 'EPIC_REFRESH_TOKEN_1'
+            gorunen_isim: 'Bass Sorgusu (2. hesap)'
 
           - instrument: 'Solo_Drums'
-            token_secret: 'EPIC_REFRESH_TOKEN'
-            gorunen_isim: 'Bateri Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_2'
+            token_secret: 'EPIC_REFRESH_TOKEN_2'
+            gorunen_isim: 'Bateri Sorgusu (3. hesap)'
 
           - instrument: 'Solo_Vocals'
-            token_secret: 'EPIC_REFRESH_TOKEN_1'
-            gorunen_isim: 'Vokal Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_3'
+            token_secret: 'EPIC_REFRESH_TOKEN_3'
+            gorunen_isim: 'Vokal Sorgusu (4. hesap)'
 
           - instrument: 'Solo_PeripheralGuitar'
-            token_secret: 'EPIC_REFRESH_TOKEN_1'
-            gorunen_isim: 'Pro Gitar Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH'
+            token_secret: 'EPIC_REFRESH_TOKEN'
+            gorunen_isim: 'Pro Gitar Sorgusu (1. hesap)'
 
           - instrument: 'Solo_PeripheralBass'
+            device_secret: 'EPIC_DEVICE_AUTH_1'
             token_secret: 'EPIC_REFRESH_TOKEN_1'
-            gorunen_isim: 'Pro Bass Sorgusu'
+            gorunen_isim: 'Pro Bass Sorgusu (2. hesap)'
 
-          # --- YENİ EKLENEN ENSTRÜMANLAR ---
           - instrument: 'Solo_PeripheralDrums'
+            device_secret: 'EPIC_DEVICE_AUTH_2'
             token_secret: 'EPIC_REFRESH_TOKEN_2'
-            gorunen_isim: 'Pro Bateri Sorgusu'
+            gorunen_isim: 'Pro Bateri Sorgusu (3. hesap)'
 
           - instrument: 'Solo_PeripheralCymbals'
-            token_secret: 'EPIC_REFRESH_TOKEN_2'
-            gorunen_isim: 'Pro Zil Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_3'
+            token_secret: 'EPIC_REFRESH_TOKEN_3'
+            gorunen_isim: 'Pro Zil Sorgusu (4. hesap)'
 
           - instrument: 'Solo_PeripheralVocals'
-            token_secret: 'EPIC_REFRESH_TOKEN_2'
-            gorunen_isim: 'Pro Vokal Sorgusu'
-
-      fail-fast: false
+            device_secret: 'EPIC_DEVICE_AUTH'
+            token_secret: 'EPIC_REFRESH_TOKEN'
+            gorunen_isim: 'Pro Vokal Sorgusu (1. hesap)'
 
     steps:
       - name: Checkout repository
@@ -62,8 +101,12 @@ jobs:
         with:
           sparse-checkout: |
             actions.py
-            season.json
           sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: season-json
+          path: .
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -78,6 +121,7 @@ jobs:
 
       - name: Veriler İndiriliyor...
         env:
+          EPIC_DEVICE_AUTH: ${{ secrets[matrix.device_secret] }}
           EPIC_REFRESH_TOKEN: ${{ secrets[matrix.token_secret] }}
           EPIC_BASIC_AUTH: ${{ secrets.EPIC_BASIC_AUTH }}
           DATA_ENCRYPTION_KEY: ${{ secrets.DATA_ENCRYPTION_KEY }}
@@ -88,9 +132,10 @@ jobs:
         with:
           name: leaderboards-${{ matrix.instrument }}
           path: ./output/leaderboards/
+          retention-days: 1   # Actions depolamasini doldurmasin
 
   commit-files:
-    name: Depoyu Şişirmeden Güncelle
+    name: Akilli Depolama
     needs: scrape
     runs-on: ubuntu-latest
     permissions:
@@ -102,6 +147,11 @@ jobs:
         with:
           fetch-depth: 1
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - run: pip install cryptography
+
       - name: Download artifacts
         uses: actions/download-artifact@v5
         with:
@@ -109,25 +159,21 @@ jobs:
           merge-multiple: true
           path: temp_leaderboards/
 
-      - name: Update and Optimize Size
-        run: |
-          git config --global user.name "Onur Ekici"
-          git config --global user.email "onurekicki@users.noreply.github.com"
-          
-          # Transfer limitlerini rahatlatan ayarlar
-          git config --global http.postBuffer 2097152000
-          git config --global http.maxRequestSize 2097152000
-          git config --global core.compression 9
-          git config --global http.lowSpeedLimit 0
-          git config --global http.lowSpeedTime 999999
+      - uses: actions/download-artifact@v5
+        with:
+          name: season-json
+          path: .
 
-          # Yeni gelen skor dosyalarını klasöre taşı ve temizle
+      - name: Sadece degisen skorlari al
+        env:
+          DATA_ENCRYPTION_KEY: ${{ secrets.DATA_ENCRYPTION_KEY }}
+        run: |
           mkdir -p leaderboards/
-          cp -r temp_leaderboards/* leaderboards/
+          python depolama.py temp_leaderboards leaderboards
           rm -rf temp_leaderboards/
 
-          # ESKİ SEZONLARI SİL: season.json içindeki "keep" listesinde olmayan
-          # leaderboards/seasonX klasörleri tamamen kaldırılır (örn. season14)
+      - name: Eski sezonlari sil
+        run: |
           KEEP=$(python3 -c "import json;print(' '.join(str(s) for s in json.load(open('season.json')).get('keep',[])))")
           if [ -z "$KEEP" ]; then
             echo "UYARI: season.json içinde 'keep' boş, hiçbir sezon silinmedi."
@@ -143,53 +189,59 @@ jobs:
             done
           fi
 
-          # GEÇMİŞİ SIFIRLA VE TEMİZ BİR DAL (BRANCH) OLUŞTUR
+      - name: Yer daralirsa onceki sezonu sil
+        run: |
+          # Sinir season.json'daki "max_mb" (varsayilan 2500 MB). Asilirsa en eski sezon silinir, guncel sezon hep kalir.
+          python3 - <<'PY'
+          import json, os, shutil
+          cfg = json.load(open("season.json"))
+          sinir = int(cfg.get("max_mb", 2500))
+          def boyut():
+              return sum(os.path.getsize(os.path.join(k, f)) for k, _, fs in os.walk("leaderboards") for f in fs) / 1e6
+          sezonlar = sorted((int(d[6:]) for d in os.listdir("leaderboards") if d.startswith("season") and d[6:].isdigit()))
+          print(f"Skor verisi: {boyut():.0f} MB / sinir {sinir} MB, sezonlar: {sezonlar}")
+          while len(sezonlar) > 1 and boyut() > sinir:
+              eski = sezonlar.pop(0)
+              shutil.rmtree(f"leaderboards/season{eski}")
+              cfg["keep"] = [k for k in cfg.get("keep", []) if k != eski]
+              print(f"Yer daraldi, season{eski} silindi. Kalan: {boyut():.0f} MB")
+          json.dump(cfg, open("season.json", "w"), indent=2)
+          PY
+
+      - name: Gecmissiz tek commit olarak yukle
+        run: |
+          git config --global user.name "Onur Ekici"
+          git config --global user.email "onurekicki@users.noreply.github.com"
+          git config --global http.postBuffer 2097152000
+
+          # Eski commit'i gecici bir dalda tut: boylece degismeyen dosyalar
+          # tekrar yuklenmez, sadece yeni/degisen dosyalar gonderilir.
+          git push origin HEAD:refs/heads/yedek --force
+
           git checkout --orphan gecici_dal
-          git branch -D main || true
-          git branch -m main
+          git read-tree --empty   # index'i tamamen bosalt
 
-          # ÖNEMLİ: --orphan eski index'i (tüm eski dosyaları) staged bırakır.
-          # Index'i boşaltıyoruz ki silinen sezonlar yeni commit'e geri girmesin.
-          git rm -r --cached . -q || true
+          git add .github/ tools/ panel/ android/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
+          git commit -m "Temel repo dosyalari"
 
-          # 1. AŞAMA: Sadece temel repo dosyalarını ekle ve ilk temiz push'u yap
-          git add .github/ actions.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
-          
-          # Eğer temel dosyalarda eklenecek bir şey varsa commit at (çökmesini engeller)
-          if ! git diff --staged --quiet; then
-            git commit -m "Temel repo dosyalari"
-            git push origin main --force
-          fi
-
-          # 2. AŞAMA: Skor dosyalarını gruplar halinde parçalayarak yükle
-          echo "Skorlar parca parca yukleniyor..."
+          # Skorlari parca parca gecici "yeni" dalina yukle (buyuk push hatasi olmaz)
           count=0
-          
-          for season_dir in leaderboards/*; do
-            if [ -d "$season_dir" ]; then
-              # Dosya veya klasör ayırt etmeksizin her öğeyi ekle
-              for item in "$season_dir"/*; do
-                git add "$item"
-                count=$((count+1))
-                
-                # Her 40 öğede bir paketi gönder
-                if [ $count -eq 40 ]; then
-                  # Sadece yeni bir değişiklik varsa commit at
-                  if ! git diff --staged --quiet; then
-                    git commit -m "Skor Guncellemesi (Parca)"
-                    git push origin main
-                  fi
-                  count=0
-                fi
-              done
+          for item in leaderboards/*/*; do
+            git add "$item"
+            count=$((count+1))
+            if [ $count -ge 500 ]; then
+              git diff --staged --quiet || git commit -q -m "Skor Guncellemesi (Parca)"
+              git push origin HEAD:refs/heads/yeni --force
+              count=0
             fi
           done
-          
-          # 3. AŞAMA: Gözden kaçan son dosyaları topla ve işlemi bitir
-          git add leaderboards/
-          if ! git diff --staged --quiet; then
-            git commit -m "Skor Guncellemesi (Son Parca)"
-            git push origin main
-          fi
-          
-          echo "✅ Tum yuklemeler basariyla tamamlandi."
+          git add leaderboards/ || true
+          git diff --staged --quiet || git commit -q -m "Skor Guncellemesi"
+          git push origin HEAD:refs/heads/yeni --force
+
+          # Hepsi yuklendi: main'i tek hamlede yeni veriye cevir (site hic yarim veri gormez)
+          git push origin HEAD:main --force
+
+          # Gecici dallari sil: eski veriler artik hicbir yerden referanslanmiyor
+          git push origin --delete yedek yeni
+          echo "✅ Tamamlandi."

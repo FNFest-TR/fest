@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061521">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/ikon-192.png">
+<link rel="apple-touch-icon" href="/ikon-192.png">
+<title>FNFest Panel</title>
+<script>try{document.documentElement.dataset.tema=localStorage.getItem('tema')||'okyanus'}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<style>
+:root,[data-tema="okyanus"]{
+  --zemin:#061521; --zemin2:#0b2a44;
+  --isik1:#0a7cff; --isik2:#00d1c1; --isik3:#1fb6ff;
+  --vurgu:#22d3ee; --vurgu2:#2ad4a3; --vurgu-yazi:#03202a;
+}
+[data-tema="zumrut"]{--zemin:#04140f;--zemin2:#0b3326;--isik1:#10b981;--isik2:#a3e635;--isik3:#0ea5a4;--vurgu:#34d399;--vurgu2:#bef264;--vurgu-yazi:#052016}
+[data-tema="gunbatimi"]{--zemin:#1a0b06;--zemin2:#3d1a0c;--isik1:#ff6b2c;--isik2:#ffb020;--isik3:#ff3d5a;--vurgu:#ff8a3d;--vurgu2:#ffc247;--vurgu-yazi:#2a1004}
+[data-tema="festival"]{--zemin:#16060b;--zemin2:#3a0c1a;--isik1:#ff2e63;--isik2:#ff9f1c;--isik3:#ff5fa2;--vurgu:#ff3d6e;--vurgu2:#ffab2e;--vurgu-yazi:#fff}
+[data-tema="grafit"]{--zemin:#0c0e11;--zemin2:#1c2128;--isik1:#475569;--isik2:#94a3b8;--isik3:#1e293b;--vurgu:#f1f5f9;--vurgu2:#cbd5e1;--vurgu-yazi:#0c0e11}
+:root{
+  --yesil:#4ff0a4; --kirmizi:#ff6b7f; --amber:#ffc05c;
+  --yazi:#f1f7ff; --soluk:rgba(241,247,255,.62);
+  --cam-kalin:rgba(255,255,255,.12); --kenar:rgba(255,255,255,.16);
+  --koyu:color-mix(in srgb,var(--zemin) 70%,#000 30%);
+  --blur:blur(26px) saturate(170%);
+  --display:"Unbounded",system-ui,sans-serif;
+  --govde:"Manrope",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--zemin)}
+html,body{margin:0;min-height:100%;color:var(--yazi);font:15px/1.5 var(--govde)}
+body{background:transparent}
+body{overflow-x:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--vurgu)}
+:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px}
+
+/* ---------- sahne isiklari (arka plan) ---------- */
+.isiklar{position:fixed;inset:0;z-index:-1;overflow:hidden;background:
+  radial-gradient(120% 80% at 50% 120%,var(--zemin2) 0%,transparent 60%),var(--zemin);transition:background .6s}
+.isiklar i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(80px);opacity:.5}
+.isiklar i:nth-child(1){background:var(--isik1);left:-18vmax;top:-20vmax;animation:sur1 26s ease-in-out infinite alternate}
+.isiklar i:nth-child(2){background:var(--isik2);right:-30vmax;top:20vh;opacity:.5;animation:sur2 31s ease-in-out infinite alternate}
+.isiklar i:nth-child(3){background:var(--isik3);left:10vw;bottom:-40vmax;opacity:.42;animation:sur3 37s ease-in-out infinite alternate}
+@keyframes sur1{to{transform:translate(18vmax,14vmax) scale(1.1)}}
+@keyframes sur2{to{transform:translate(-16vmax,18vmax) scale(.9)}}
+@keyframes sur3{to{transform:translate(14vmax,-12vmax) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.isiklar i{animation:none}}
+
+/* ---------- cam ---------- */
+.cam{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 45%,rgba(255,255,255,.07));
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border:1px solid var(--kenar);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.05),0 20px 50px -20px rgba(0,0,0,.6)}
+
+main{max-width:980px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 130px}
+.ust{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 4px 18px}
+.marka{font:700 17px/1 var(--display);letter-spacing:.01em}
+.marka small{display:block;font:500 12px/1.4 var(--govde);color:var(--soluk);letter-spacing:0;margin-top:4px}
+h2{font:600 13px/1.2 var(--govde);color:var(--soluk);margin:26px 6px 10px}
+.gorunum{display:none}.gorunum.acik{display:block}
+
+/* ---------- grup listesi ---------- */
+.grup{border-radius:22px;overflow:hidden}
+.satir{display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:52px}
+.satir+.satir{border-top:1px solid rgba(255,255,255,.08)}
+.satir .esnek{flex:1;min-width:0}
+.satir .baslik{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.satir .alt{color:var(--soluk);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.satir.tikla{cursor:pointer}.satir.tikla:active{background:rgba(255,255,255,.06)}
+.nokta{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 12px currentColor}
+.iyi{color:var(--yesil)}.kotu{color:var(--kirmizi)}.sari{color:var(--amber)}.gri{color:var(--soluk)}
+.nokta.iyi{background:var(--yesil)}.nokta.kotu{background:var(--kirmizi)}.nokta.sari{background:var(--amber);animation:nabiz 1.4s infinite}.nokta.gri{background:var(--soluk);box-shadow:none}
+@keyframes nabiz{50%{opacity:.35}}
+
+/* ---------- butonlar ---------- */
+.btn{text-decoration:none;display:inline-block;border:1px solid var(--kenar);background:var(--cam-kalin);border-radius:999px;padding:9px 16px;font-weight:600;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3);white-space:nowrap;transition:transform .15s,background .2s}
+.btn:active{transform:scale(.96)}
+.btn.ana{background:linear-gradient(135deg,var(--vurgu),var(--vurgu2));color:var(--vurgu-yazi);border-color:rgba(255,255,255,.35)}
+.btn.tehlike{color:var(--kirmizi)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.kucuk{padding:6px 12px;font-size:13px}
+
+/* ---------- genel: sahne ---------- */
+.sahne{border-radius:32px;padding:26px 24px 24px;position:relative;overflow:hidden}
+.sahne .durum-yazi{font:700 clamp(28px,7vw,46px)/1.05 var(--display);margin:6px 0 8px;letter-spacing:-.01em}
+.sahne .zaman{color:var(--soluk)}
+.sahne .eylem{margin-top:22px;display:flex;gap:10px;flex-wrap:wrap}
+.sahne .btn.ana{padding:14px 26px;font-size:16px}
+.olcu{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.olcu div{border-radius:18px;padding:14px 16px}
+.olcu b{display:block;font:700 22px/1.2 var(--display)}
+.olcu span{color:var(--soluk);font-size:13px;line-height:1.3;display:block}
+
+/* ---------- alt sekme cubugu (liquid) ---------- */
+.sekmeler{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;
+  display:flex;gap:2px;padding:6px;border-radius:999px;width:min(560px,calc(100% - 24px))}
+.sekmeler button{flex:1;position:relative;z-index:1;border:0;background:none;padding:9px 4px 7px;border-radius:999px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--soluk);transition:color .3s}
+.sekmeler button svg{width:22px;height:22px}
+.sekmeler button.acik{color:var(--yazi)}
+.damla{position:absolute;top:6px;bottom:6px;left:6px;border-radius:999px;z-index:0;
+  background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.08));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -6px 14px color-mix(in srgb,var(--vurgu) 35%,transparent),0 6px 20px -6px color-mix(in srgb,var(--vurgu) 70%,transparent);
+  transition:transform .55s cubic-bezier(.3,1.5,.5,1),width .55s cubic-bezier(.3,1.5,.5,1)}
+@media (prefers-reduced-motion:reduce){.damla{transition:none}}
+
+/* ---------- form ---------- */
+input,textarea,select{width:100%;background:color-mix(in srgb,var(--koyu) 55%,transparent);border:1px solid var(--kenar);border-radius:14px;padding:11px 14px;outline:none}
+input:focus,textarea:focus{border-color:var(--vurgu)}
+label{display:block;font-size:13px;color:var(--soluk);margin:12px 2px 6px}
+.yatay{display:flex;gap:8px;align-items:center}
+
+/* ---------- giris ---------- */
+.kapi{min-height:100vh;display:grid;place-items:center;padding:20px}
+.kapi .cam{width:min(420px,100%);border-radius:30px;padding:30px 26px}
+.kapi h1{font:700 26px/1.1 var(--display);margin:0 0 6px}
+.kapi p{color:var(--soluk);margin:0 0 8px;font-size:14px}
+
+/* ---------- kod ---------- */
+.yol{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 4px 12px;font-size:14px}
+.yol button{background:none;border:0;color:var(--vurgu);cursor:pointer;padding:2px 4px;border-radius:6px}
+.yol span{color:var(--soluk)}
+.editor-kap{border-radius:22px;overflow:hidden}
+.editor-ust{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.editor-ust .ad{flex:1;font:500 13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.CodeMirror{height:62vh;background:color-mix(in srgb,var(--koyu) 65%,transparent);color:#e8f1fb;font:13.5px/1.55 var(--mono)}
+.CodeMirror-gutters{background:transparent;border-right:1px solid rgba(255,255,255,.08)}
+.CodeMirror-linenumber{color:rgba(241,247,255,.3)}
+.CodeMirror-cursor{border-left:2px solid var(--vurgu)}
+.CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:color-mix(in srgb,var(--vurgu) 30%,transparent)!important}
+.cm-keyword{color:#ff9ab8}.cm-def{color:#7ee3ff}.cm-string{color:#a8f0c6}.cm-number{color:#ffcf7a}.cm-comment{color:rgba(241,247,255,.4);font-style:italic}
+.cm-variable-2,.cm-property{color:#9fd8ff}.cm-atom,.cm-builtin{color:#ffb38a}.cm-meta,.cm-tag{color:#7ee3ff}.cm-attribute{color:#ffcf7a}
+
+/* ---------- terminal / log ---------- */
+pre.cikti{margin:0;padding:14px 16px;font:12.5px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto;background:color-mix(in srgb,var(--koyu) 65%,transparent)}
+.terminal{border-radius:22px;overflow:hidden}
+.terminal form{display:flex;gap:8px;padding:10px;border-top:1px solid rgba(255,255,255,.08);align-items:center}
+.terminal .dizin{font:12px var(--mono);color:var(--vurgu);white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis}
+.terminal input{font-family:var(--mono);font-size:13px}
+.cubuk{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}
+.cubuk i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--vurgu),var(--vurgu2))}
+
+/* ---------- skor tablosu ---------- */
+.skor-ust{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.08);flex-wrap:wrap}
+.skor-ust .baslik{flex:1;min-width:160px}
+.skor-ust .baslik b{display:block;font:700 17px/1.2 var(--display)}
+.skor-ust .baslik span{color:var(--soluk);font-size:13px}
+.skor-ust input{max-width:220px;padding:8px 12px}
+.tablo-kap{max-height:65vh;overflow:auto}
+table.skor{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.skor th{position:sticky;top:0;background:color-mix(in srgb,var(--zemin) 92%,#fff 8%);color:var(--soluk);font-weight:600;font-size:12px;text-align:left;padding:9px 12px;white-space:nowrap}
+table.skor td{padding:9px 12px;border-top:1px solid rgba(255,255,255,.06);white-space:nowrap}
+table.skor td.sag,table.skor th.sag{text-align:right}
+table.skor tr.ilk3 td:first-child{color:var(--vurgu);font-weight:700}
+table.skor .fc{color:var(--yesil);font-weight:700}
+.yildiz{color:var(--amber);letter-spacing:-1px}
+
+/* ---------- tema secici ---------- */
+.temalar{display:flex;gap:10px;padding:14px 16px;overflow-x:auto}
+.temalar button{flex:none;border:1px solid var(--kenar);background:var(--cam-kalin);border-radius:18px;padding:8px 12px 8px 8px;cursor:pointer;
+  display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+.temalar button i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.temalar button[aria-pressed="true"]{border-color:var(--vurgu);box-shadow:0 0 0 2px color-mix(in srgb,var(--vurgu) 45%,transparent)}
+
+/* ---------- alt sayfa (sheet) ---------- */
+.perde{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}
+.perde.acik{opacity:1;pointer-events:auto}
+.sayfa{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:min(760px,100%);max-height:88vh;overflow:auto;z-index:31;
+  border-radius:30px 30px 0 0;padding:10px 18px max(22px,env(safe-area-inset-bottom));transition:transform .4s cubic-bezier(.2,1,.3,1),visibility 0s .4s;visibility:hidden}
+.sayfa.acik{transform:translate(-50%,0);visibility:visible;transition:transform .4s cubic-bezier(.2,1,.3,1)}
+.sayfa .tutamak{width:44px;height:5px;border-radius:9px;background:rgba(255,255,255,.3);margin:4px auto 14px}
+.sayfa h3{font:700 19px/1.25 var(--display);margin:0 0 4px}
+.adim{display:flex;gap:10px;align-items:center;padding:6px 2px;font-size:14px}
+
+/* ---------- bildirim ---------- */
+.bildirim{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translate(-50%,-150%);z-index:50;padding:12px 18px;border-radius:999px;
+  font-weight:600;transition:transform .35s cubic-bezier(.2,1.4,.4,1),visibility 0s .35s;max-width:calc(100% - 32px);visibility:hidden}
+.bildirim.acik{transform:translate(-50%,0);visibility:visible;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+.bos{padding:22px 16px;color:var(--soluk);text-align:center}
+.not{color:var(--soluk);font-size:13px;margin:10px 6px 0}
+
+@media (min-width:760px){
+  .ikili{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .ikili h2:first-child{margin-top:26px}
+}
+</style>
+</head>
+<body>
+<div class="isiklar" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<!-- ============ giris / kurulum ============ -->
+<section id="kapi" class="kapi" hidden>
+  <form class="cam" id="kapiForm" autocomplete="on">
+    <h1 id="kapiBaslik">FNFest Panel</h1>
+    <p id="kapiAciklama">Devam etmek için şifreni gir.</p>
+    <div id="kurulumAlan" hidden>
+      <label for="tokenGir">GitHub token</label>
+      <input id="tokenGir" placeholder="github_pat_…" autocomplete="off">
+      <p class="not" style="margin:8px 2px 0"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Token oluştur</a>: depo erişimi <b id="repoAd"></b>, izinler Actions, Secrets, Contents ve Workflows için okuma-yazma.</p>
+    </div>
+    <label for="sifreGir">Şifre</label>
+    <input id="sifreGir" type="password" autocomplete="current-password" required>
+    <p style="margin-top:18px"><button class="btn ana" style="width:100%;padding:13px">Giriş yap</button></p>
+    <p id="kapiHata" class="kotu" role="alert"></p>
+  </form>
+</section>
+
+<!-- ============ uygulama ============ -->
+<main id="uyg" hidden>
+  <div class="ust">
+    <div class="marka">FNFest Panel<small id="repoAlt"></small></div>
+    <button class="btn kucuk" onclick="yenile()" aria-label="Yenile">Yenile</button>
+  </div>
+
+  <!-- GENEL -->
+  <section class="gorunum acik" data-g="genel">
+    <div class="sahne cam">
+      <div class="yatay"><span class="nokta gri" id="sonNokta"></span><span class="gri" id="sonAkis">Skor Sorgulama</span></div>
+      <div class="durum-yazi" id="sonDurum">Yükleniyor</div>
+      <div class="zaman" id="sonZaman"></div>
+      <div class="eylem">
+        <button class="btn ana" id="simdiBtn" onclick="simdiCalistir()">Şimdi çalıştır</button>
+        <button class="btn" onclick="sonuAc()">Ayrıntılar</button>
+      </div>
+    </div>
+    <div class="olcu">
+      <div class="cam"><b id="oBoyut">–</b><span>Depo boyutu</span></div>
+      <div class="cam"><b id="oSezon">–</b><span>Sezon</span></div>
+      <div class="cam"><b id="oRam">–</b><span>Sunucu RAM</span></div>
+    </div>
+    <h2>Son çalışmalar</h2>
+    <div class="grup cam" id="sonListe"><div class="bos">Yükleniyor…</div></div>
+  </section>
+
+  <!-- AKISLAR -->
+  <section class="gorunum" data-g="akislar">
+    <h2 style="margin-top:6px">İş akışları</h2>
+    <div class="grup cam" id="akisListe"></div>
+    <h2 id="runBaslik">Tüm çalışmalar</h2>
+    <div class="grup cam" id="runListe"></div>
+  </section>
+
+  <!-- KOD -->
+  <section class="gorunum" data-g="kod">
+    <div id="tarayici">
+      <div class="yol" id="yol"></div>
+      <div class="grup cam" id="dosyaListe"></div>
+      <p style="margin:14px 4px"><button class="btn" onclick="yeniDosya()">Yeni dosya</button></p>
+    </div>
+    <div id="skorGorunum" hidden>
+      <div class="yol" id="yol3"></div>
+      <div class="cam grup">
+        <div class="skor-ust">
+          <div class="baslik"><b id="skorBaslik"></b><span id="skorAlt"></span></div>
+          <input id="skorAra" placeholder="Oyuncu ara" autocomplete="off">
+          <button class="btn kucuk" onclick="hamGoster()">Ham dosya</button>
+        </div>
+        <div class="tablo-kap"><table class="skor"><thead><tr>
+          <th>Sıra</th><th>Oyuncu</th><th class="sag">Skor</th><th class="sag">Doğruluk</th><th>Yıldız</th><th>FC</th><th>Zorluk</th>
+        </tr></thead><tbody id="skorGovde"></tbody></table></div>
+      </div>
+    </div>
+    <div id="duzenleyici" hidden>
+      <div class="yol" id="yol2"></div>
+      <div class="editor-kap cam">
+        <div class="editor-ust">
+          <span class="ad" id="dosyaAd"></span>
+          <button class="btn kucuk tehlike" onclick="dosyaSil()">Sil</button>
+          <button class="btn kucuk ana" onclick="dosyaKaydet()">Kaydet</button>
+        </div>
+        <textarea id="editorAlan"></textarea>
+      </div>
+      <p class="not">Kaydet, değişikliği <b>main</b> dalına commit olarak gönderir.</p>
+    </div>
+  </section>
+
+  <!-- ANAHTARLAR -->
+  <section class="gorunum" data-g="anahtar">
+    <h2 style="margin-top:6px">Epic hesapları</h2>
+    <div class="grup cam" id="hesapListe"></div>
+    <p class="not">Oluştur'a dokun, açılan Epic sayfasında o hesapla giriş yap. Kalıcı anahtar üretilip GitHub'a kaydedilir. Oynadığın ana hesabı kullanma.</p>
+    <h2>Tüm secret'lar</h2>
+    <div class="grup cam" id="secretListe"></div>
+    <p style="margin:14px 4px"><button class="btn" onclick="secretDuzenle()">Yeni secret</button></p>
+  </section>
+
+  <!-- SUNUCU -->
+  <section class="gorunum" data-g="sunucu">
+    <div class="ikili">
+      <div>
+        <h2 style="margin-top:6px">Sunucu</h2>
+        <div class="grup cam" id="sunucuBilgi"></div>
+        <h2>Görünüm</h2>
+        <div class="grup cam"><div class="temalar" id="temalar"></div></div>
+        <h2>Android uygulaması</h2>
+        <div class="grup cam" id="androidAlan"><div class="bos">Yükleniyor…</div></div>
+        <h2>Panel</h2>
+        <div class="grup cam">
+          <div class="satir"><div class="esnek"><div class="baslik">Paneli güncelle</div><div class="alt">Repodaki en son panel sürümünü kurar</div></div><button class="btn kucuk" onclick="panelGuncelle()">Güncelle</button></div>
+          <div class="satir"><div class="esnek"><div class="baslik">Yeniden başlat</div></div><button class="btn kucuk" onclick="panelYeniden()">Başlat</button></div>
+          <div class="satir tikla" onclick="veriAnahtariSayfa()"><div class="esnek"><div class="baslik">Veri anahtarı</div><div class="alt" id="veriAnahtarDurum">Skor dosyalarını tablo olarak göstermek için</div></div></div>
+          <div class="satir tikla" onclick="sifreSayfa()"><div class="esnek"><div class="baslik">Şifreyi değiştir</div></div></div>
+          <div class="satir tikla" onclick="tokenSayfa()"><div class="esnek"><div class="baslik">GitHub token'ı değiştir</div></div></div>
+          <div class="satir tikla" onclick="cikisYap()"><div class="esnek"><div class="baslik kotu">Çıkış yap</div></div></div>
+        </div>
+        <h2>Sezon</h2>
+        <div class="grup cam"><div class="satir">
+          <div class="esnek"><div class="baslik">Taranan sezon</div><div class="alt">Yeni sezon açılınca kendiliğinden değişir</div></div>
+          <input id="sezonGir" inputmode="numeric" style="width:76px;text-align:center">
+          <button class="btn kucuk" onclick="sezonKaydet()">Kaydet</button>
+        </div></div>
+      </div>
+      <div>
+        <h2>Terminal</h2>
+        <div class="terminal cam">
+          <pre class="cikti" id="termCikti">Komutlar sunucuda root yetkisiyle çalışır.
+</pre>
+          <form id="termForm"><span class="dizin" id="termDizin">~</span><input id="termGir" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="komut"><button class="btn kucuk ana">Çalıştır</button></form>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="sekmeler cam" id="sekmeler" hidden>
+  <span class="damla" id="damla"></span>
+  <button data-g="genel" class="acik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Genel</button>
+  <button data-g="akislar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8.3 7l7.4 4M8.3 17l7.4-4"/></svg>Akışlar</button>
+  <button data-g="kod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>Kod</button>
+  <button data-g="anahtar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M17 5l2 2M15 7l2 2"/></svg>Anahtarlar</button>
+  <button data-g="sunucu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>Sunucu</button>
+</nav>
+
+<div class="perde" id="perde" onclick="sayfaKapat()"></div>
+<div class="sayfa cam" id="sayfa" role="dialog" aria-modal="true"><div class="tutamak"></div><div id="sayfaIcerik"></div></div>
+<div class="bildirim cam" id="bildirim" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/yaml/yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/shell/shell.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let durumBilgi = {}, anaAkisId = null, sonRun = null, editor = null, acikDosya = null, aktif = 'genel';
+
+async function istek(yol, secenek = {}) {
+  const r = await fetch(yol, {method: secenek.method || 'GET', credentials: 'same-origin',
+    headers: {'Content-Type': 'application/json', 'X-Panel': '1'},
+    body: secenek.body ? JSON.stringify(secenek.body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && !yol.includes('/giris') && !yol.includes('/ayarlar')) { kapiGoster(); throw new Error('Giriş gerekli'); }
+  if (!r.ok) throw new Error(j.hata || ('Hata ' + r.status));
+  return j;
+}
+function bildir(m, tur = '') {
+  const b = $('#bildirim'); b.textContent = m; b.className = 'bildirim cam acik ' + tur;
+  clearTimeout(bildir.t); bildir.t = setTimeout(() => b.classList.remove('acik'), 3200);
+}
+async function dene(fn, basari) { try { const r = await fn(); if (basari) bildir(basari, 'iyi'); return r; } catch (e) { bildir(e.message, 'kotu'); } }
+
+/* ---------- zaman ---------- */
+function once(iso) {
+  if (!iso) return '';
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return 'az önce'; if (s < 3600) return Math.floor(s / 60) + ' dk önce';
+  if (s < 86400) return Math.floor(s / 3600) + ' saat önce'; return Math.floor(s / 86400) + ' gün önce';
+}
+const tarih = iso => new Date(iso).toLocaleString('tr-TR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+function renk(r) {
+  if (r.status !== 'completed') return ['sari', 'Çalışıyor'];
+  if (r.conclusion === 'success') return ['iyi', 'Başarılı'];
+  if (r.conclusion === 'cancelled') return ['gri', 'İptal edildi'];
+  if (r.conclusion === 'skipped') return ['gri', 'Atlandı'];
+  return ['kotu', 'Hata verdi'];
+}
+const tetik = e => ({schedule: 'gece', workflow_dispatch: 'elle', push: 'push'}[e] || e);
+const boyut = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(0) + ' MB' : b > 1e3 ? (b / 1e3).toFixed(0) + ' KB' : b + ' B';
+
+/* ---------- giris ---------- */
+async function basla() {
+  const d = await fetch('/api/durum').then(r => r.json());
+  durumBilgi = d; $('#repoAd').textContent = d.repo; $('#repoAlt').textContent = d.repo;
+  if (!d.kurulu || !d.giris) return kapiGoster();
+  $('#kapi').hidden = true; $('#uyg').hidden = false; $('#sekmeler').hidden = false;
+  damlaYerlestir(); sekmeAc(location.hash.slice(1) || 'genel');
+}
+function kapiGoster() {
+  $('#uyg').hidden = true; $('#sekmeler').hidden = true; $('#kapi').hidden = false;
+  const kur = !durumBilgi.kurulu;
+  $('#kurulumAlan').hidden = !kur;
+  $('#kapiBaslik').textContent = kur ? 'Paneli kur' : 'FNFest Panel';
+  $('#kapiAciklama').textContent = kur ? 'GitHub token\'ını yapıştır ve bir panel şifresi belirle (en az 8 karakter).' : 'Devam etmek için şifreni gir.';
+  $('#sifreGir').autocomplete = kur ? 'new-password' : 'current-password';
+  $('#sifreGir').focus();
+}
+$('#kapiForm').onsubmit = async e => {
+  e.preventDefault(); $('#kapiHata').textContent = '';
+  try {
+    if (!durumBilgi.kurulu) await istek('/api/kurulum', {method: 'POST', body: {token: $('#tokenGir').value, sifre: $('#sifreGir').value}});
+    else await istek('/api/giris', {method: 'POST', body: {sifre: $('#sifreGir').value}});
+    $('#sifreGir').value = ''; basla();
+  } catch (err) { $('#kapiHata').textContent = err.message; }
+};
+async function cikisYap() { await istek('/api/cikis', {method: 'POST'}).catch(() => {}); durumBilgi.giris = false; kapiGoster(); }
+
+/* ---------- sekmeler ---------- */
+document.querySelectorAll('.sekmeler button').forEach(b => b.onclick = () => sekmeAc(b.dataset.g));
+function damlaYerlestir() {
+  const b = document.querySelector('.sekmeler button.acik'), d = $('#damla');
+  if (!b) return; d.style.width = b.offsetWidth + 'px'; d.style.transform = `translateX(${b.offsetLeft - 6}px)`;
+}
+window.addEventListener('resize', damlaYerlestir);
+function sekmeAc(g) {
+  if (!document.querySelector(`.gorunum[data-g="${g}"]`)) g = 'genel';
+  aktif = g; history.replaceState(null, '', '#' + g);
+  document.querySelectorAll('.sekmeler button').forEach(b => b.classList.toggle('acik', b.dataset.g === g));
+  document.querySelectorAll('.gorunum').forEach(s => s.classList.toggle('acik', s.dataset.g === g));
+  damlaYerlestir(); window.scrollTo({top: 0});
+  yukle(g);
+}
+function yenile() { yukle(aktif); }
+function yukle(g) {
+  ({genel: genelYukle, akislar: akislarYukle, kod: () => acikDosya ? null : klasorAc(kodYol), anahtar: anahtarYukle, sunucu: sunucuYukle})[g]?.();
+}
+
+/* ---------- genel ---------- */
+async function genelYukle() {
+  const [o, w] = await Promise.all([dene(() => istek('/api/ozet')), dene(() => istek('/api/workflows'))]);
+  if (w) anaAkisId = (w.find(x => x.path.endsWith('/main.yml')) || {}).id;
+  if (!o) return;
+  $('#oBoyut').textContent = o.boyut_mb >= 1024 ? (o.boyut_mb / 1024).toFixed(1) + ' GB' : o.boyut_mb + ' MB';
+  $('#oSezon').textContent = (o.sezon.seasons || ['–']).join(', ');
+  $('#sezonGir').value = (o.sezon.seasons || [''])[0];
+  const ana = o.calismalar.find(r => r.workflow_id === anaAkisId) || o.calismalar[0];
+  sonRun = ana;
+  if (ana) {
+    const [r, y] = renk(ana);
+    $('#sonNokta').className = 'nokta ' + r; $('#sonAkis').textContent = ana.name;
+    $('#sonDurum').textContent = y; $('#sonDurum').className = 'durum-yazi';
+    $('#sonZaman').textContent = `${tarih(ana.created_at)}, ${once(ana.created_at)} (${tetik(ana.event)})`;
+    $('#simdiBtn').disabled = ana.status !== 'completed';
+    if (ana.status !== 'completed') setTimeout(() => aktif === 'genel' && genelYukle(), 20000);
+  } else { $('#sonDurum').textContent = 'Henüz çalışma yok'; }
+  $('#sonListe').innerHTML = runSatirlari(o.calismalar);
+  dene(async () => { const s = await istek('/api/sunucu'); $('#oRam').textContent = Math.round(100 - s.ram_bos / s.ram_toplam * 100) + '%'; });
+}
+function runSatirlari(liste) {
+  if (!liste.length) return '<div class="bos">Çalışma yok.</div>';
+  return liste.map(r => { const [c, y] = renk(r); return `<div class="satir tikla" onclick="runAc(${r.id})">
+    <span class="nokta ${c}"></span><div class="esnek"><div class="baslik">${esc(r.name)} <span class="gri">#${r.run_number}</span></div>
+    <div class="alt">${tarih(r.created_at)}, ${tetik(r.event)}</div></div><span class="${c}" style="font-size:13px;font-weight:600">${y}</span></div>`; }).join('');
+}
+async function simdiCalistir() {
+  if (!anaAkisId) return bildir('Skor Sorgulama akışı bulunamadı', 'kotu');
+  $('#simdiBtn').disabled = true;
+  await dene(() => istek(`/api/workflows/${anaAkisId}/calistir`, {method: 'POST', body: {}}), 'Başlatıldı');
+  setTimeout(genelYukle, 4000);
+}
+function sonuAc() { if (sonRun) runAc(sonRun.id); }
+
+/* ---------- akislar ---------- */
+let seciliAkis = null;
+async function akislarYukle() {
+  const w = await dene(() => istek('/api/workflows')); if (!w) return;
+  $('#akisListe').innerHTML = w.map(x => `<div class="satir">
+    <span class="nokta ${x.state === 'active' ? 'iyi' : 'gri'}"></span>
+    <div class="esnek tikla" style="cursor:pointer" onclick="akisSec(${x.id}, '${esc(x.name).replace(/'/g, '&#39;')}')"><div class="baslik">${esc(x.name)}</div><div class="alt">${esc(x.path.split('/').pop())}${x.state === 'active' ? '' : ', kapalı'}</div></div>
+    <button class="btn kucuk" onclick="akisIslem(${x.id}, '${x.state === 'active' ? 'disable' : 'enable'}')">${x.state === 'active' ? 'Kapat' : 'Aç'}</button>
+    ${x.state === 'active' ? `<button class="btn kucuk ana" onclick="akisIslem(${x.id}, 'calistir')">Çalıştır</button>` : ''}</div>`).join('') || '<div class="bos">İş akışı yok.</div>';
+  runlariYukle();
+}
+function akisSec(id, ad) { seciliAkis = seciliAkis === id ? null : id; $('#runBaslik').textContent = seciliAkis ? ad + ' çalışmaları' : 'Tüm çalışmalar'; runlariYukle(); }
+async function runlariYukle() {
+  const r = await dene(() => istek('/api/runs' + (seciliAkis ? '?workflow=' + seciliAkis : ''))); if (r) $('#runListe').innerHTML = runSatirlari(r);
+}
+async function akisIslem(id, islem) {
+  const m = {calistir: 'Başlatıldı', enable: 'Açıldı', disable: 'Kapatıldı'}[islem];
+  await dene(() => istek(`/api/workflows/${id}/${islem}`, {method: 'POST', body: {}}), m);
+  setTimeout(akislarYukle, islem === 'calistir' ? 3000 : 300);
+}
+
+/* ---------- calisma ayrintisi ---------- */
+async function runAc(id) {
+  sayfaAc('<div class="bos">Yükleniyor…</div>');
+  const jobs = await dene(() => istek(`/api/runs/${id}/jobs`)); if (!jobs) return sayfaKapat();
+  const calisiyor = jobs.some(j => j.status !== 'completed');
+  $('#sayfaIcerik').innerHTML = `<h3>Çalışma #${id}</h3>
+    <div class="yatay" style="margin:12px 0 16px;flex-wrap:wrap">
+      ${calisiyor ? `<button class="btn kucuk tehlike" onclick="runIslem(${id},'iptal')">İptal et</button>` :
+        `<button class="btn kucuk" onclick="runIslem(${id},'tekrar')">Tekrar çalıştır</button>
+         <button class="btn kucuk" onclick="runIslem(${id},'hatalilari')">Hatalıları tekrar çalıştır</button>
+         <button class="btn kucuk tehlike" onclick="runSil(${id})">Kaydı sil</button>`}
+    </div>
+    <div class="grup cam">${jobs.map(j => { const [c, y] = renk(j); return `<div class="satir tikla" onclick="jobAc(${j.id}, this)">
+      <span class="nokta ${c}"></span><div class="esnek"><div class="baslik">${esc(j.name)}</div>
+      <div class="alt">${j.steps.filter(s => s.conclusion === 'failure').map(s => esc(s.name)).join(', ') || y}</div></div><span class="gri" style="font-size:13px">Log</span></div>`; }).join('')}</div>
+    <div id="logAlan" style="margin-top:14px"></div>`;
+}
+async function jobAc(id) {
+  $('#logAlan').innerHTML = '<div class="bos">Log yükleniyor…</div>';
+  const l = await dene(() => istek(`/api/jobs/${id}/log`));
+  if (!l) return $('#logAlan').innerHTML = '';
+  const temiz = l.log.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '');
+  $('#logAlan').innerHTML = `<div class="grup cam"><pre class="cikti">${l.kirpildi ? '[sadece son kısım gösteriliyor]\n' : ''}${esc(temiz)}</pre></div>`;
+  const p = $('#logAlan pre'); p.scrollTop = p.scrollHeight;
+}
+async function runIslem(id, islem) {
+  const m = {iptal: 'İptal edildi', tekrar: 'Tekrar başlatıldı', hatalilari: 'Hatalı işler tekrar başlatıldı'}[islem];
+  if (await dene(() => istek(`/api/runs/${id}/${islem}`, {method: 'POST', body: {}}), m) !== undefined) { sayfaKapat(); setTimeout(yenile, 2500); }
+}
+async function runSil(id) {
+  if (!confirm('Bu çalışma kaydı silinsin mi?')) return;
+  if (await dene(() => istek(`/api/runs/${id}`, {method: 'DELETE'}), 'Kayıt silindi') !== undefined) { sayfaKapat(); yenile(); }
+}
+
+/* ---------- kod ---------- */
+let kodYol = '';
+function yolCiz(hedef, yol, sonDosya) {
+  const parca = yol ? yol.split('/') : [];
+  let h = `<button onclick="klasorAc('')">${esc(durumBilgi.repo.split('/')[1])}</button>`;
+  parca.forEach((p, i) => {
+    const y = parca.slice(0, i + 1).join('/');
+    h += '<span>/</span>' + (i === parca.length - 1 && sonDosya ? `<span style="color:var(--yazi)">${esc(p)}</span>` : `<button onclick="klasorAc('${esc(y)}')">${esc(p)}</button>`);
+  });
+  $(hedef).innerHTML = h;
+}
+async function klasorAc(yol) {
+  acikDosya = null; skorYol = null; kodYol = yol; $('#duzenleyici').hidden = true; $('#skorGorunum').hidden = true; $('#tarayici').hidden = false;
+  yolCiz('#yol', yol);
+  $('#dosyaListe').innerHTML = '<div class="bos">Yükleniyor…</div>';
+  const d = await dene(() => istek('/api/dosyalar?yol=' + encodeURIComponent(yol))); if (!d) return;
+  if (d.tur === 'dosya') return dosyaGoster(d);
+  $('#dosyaListe').innerHTML = d.ogeler.map(o => `<div class="satir tikla" onclick="${o.tur === 'dir' ? 'klasorAc' : 'dosyaAc'}('${esc(o.yol)}')">
+    <span style="width:20px;text-align:center;color:${o.tur === 'dir' ? 'var(--vurgu)' : 'var(--soluk)'}">${o.tur === 'dir' ? '▸' : '·'}</span>
+    <div class="esnek"><div class="baslik">${esc(o.ad)}</div></div><span class="gri" style="font-size:12px">${o.tur === 'dir' ? '' : boyut(o.boyut)}</span></div>`).join('') || '<div class="bos">Klasör boş.</div>';
+}
+const SKOR_YOLU = /^leaderboards\/season\d+\/[^/]+\/[^/]+_\d+\.json$/;
+const ENSTRUMAN = {Solo_Guitar: 'Gitar', Solo_Bass: 'Bass', Solo_Drums: 'Bateri', Solo_Vocals: 'Vokal', Solo_PeripheralGuitar: 'Pro Gitar',
+  Solo_PeripheralBass: 'Pro Bass', Solo_PeripheralDrums: 'Pro Bateri', Solo_PeripheralCymbals: 'Pro Zil', Solo_PeripheralVocals: 'Pro Vokal'};
+let skorVeri = [], skorYol = null;
+async function dosyaAc(yol, ham) {
+  if (!ham && SKOR_YOLU.test(yol)) return skorAc(yol);
+  const d = await dene(() => istek('/api/dosyalar?yol=' + encodeURIComponent(yol))); if (d) dosyaGoster(d);
+}
+async function skorAc(yol) {
+  skorYol = yol; acikDosya = {yol, skor: true};
+  $('#tarayici').hidden = true; $('#duzenleyici').hidden = true; $('#skorGorunum').hidden = false;
+  yolCiz('#yol3', yol, true);
+  $('#skorBaslik').textContent = 'Yükleniyor…'; $('#skorAlt').textContent = ''; $('#skorGovde').innerHTML = '';
+  let v;
+  try { v = await istek('/api/skor?yol=' + encodeURIComponent(yol)); }
+  catch (e) {
+    $('#skorBaslik').textContent = 'Tablo gösterilemedi';
+    $('#skorAlt').innerHTML = esc(e.message) + (e.message.includes('anahtar') ? ' <a href="#" onclick="event.preventDefault();veriAnahtariSayfa()">Anahtarı gir</a>' : '');
+    return;
+  }
+  skorVeri = v.satirlar;
+  $('#skorBaslik').textContent = `${v.sarki} · ${ENSTRUMAN[v.enstruman] || v.enstruman}`;
+  $('#skorAlt').textContent = `Sezon ${v.sezon.replace('season', '')}, ${v.satirlar.length} oyuncu`;
+  $('#skorAra').value = ''; skorCiz();
+}
+function skorCiz() {
+  const q = $('#skorAra').value.trim().toLocaleLowerCase('tr');
+  const liste = q ? skorVeri.filter(r => (r.oyuncu || '').toLocaleLowerCase('tr').includes(q)) : skorVeri;
+  $('#skorGovde').innerHTML = liste.map(r => `<tr class="${r.sira <= 3 ? 'ilk3' : ''}">
+    <td>${r.sira ?? ''}</td><td>${esc(r.oyuncu || 'Gizli')}</td>
+    <td class="sag">${r.skor != null ? r.skor.toLocaleString('tr-TR') : ''}</td>
+    <td class="sag">${r.dogruluk != null ? '%' + r.dogruluk : ''}</td>
+    <td class="yildiz" title="${r.yildiz ?? ''} yıldız">${r.yildiz ? r.yildiz + ' ★' : ''}</td>
+    <td>${r.fc ? '<span class="fc">FC</span>' : ''}</td><td>${esc(r.zorluk ?? '')}</td></tr>`).join('')
+    || `<tr><td colspan="7" class="gri" style="padding:18px">${q ? 'Bu isimde oyuncu yok.' : 'Bu tabloda kayıt yok.'}</td></tr>`;
+}
+$('#skorAra').oninput = skorCiz;
+function hamGoster() { if (skorYol) { $('#skorGorunum').hidden = true; dosyaAc(skorYol, true); } }
+function veriAnahtariSayfa() {
+  sayfaAc(`<h3>Veri anahtarı</h3><p class="not" style="margin:6px 2px 10px">GitHub'daki <b>DATA_ENCRYPTION_KEY</b> değerini yapıştır. Sadece bu sunucuda saklanır; skor dosyalarını tablo olarak göstermek için kullanılır.</p>
+    <form id="vaForm"><input id="vaGir" type="password" autocomplete="off" spellcheck="false" style="font-family:var(--mono)" placeholder="…=">
+    <p><button class="btn ana" style="width:100%;margin-top:14px">Kaydet</button></p></form>`);
+  $('#vaForm').onsubmit = async e => { e.preventDefault();
+    if (await dene(() => istek('/api/ayarlar/veri-anahtari', {method: 'PUT', body: {anahtar: $('#vaGir').value}}), 'Veri anahtarı kaydedildi') !== undefined) {
+      sayfaKapat(); $('#veriAnahtarDurum').textContent = 'Kayıtlı'; if (skorYol && !$('#skorGorunum').hidden) skorAc(skorYol); } };
+}
+function mod(ad) {
+  const u = ad.split('.').pop().toLowerCase();
+  return {py: 'python', yml: 'yaml', yaml: 'yaml', json: {name: 'javascript', json: true}, js: 'javascript', ts: 'javascript',
+    sh: 'shell', bat: 'shell', html: 'htmlmixed', css: 'css', md: 'markdown', xml: 'xml'}[u] || null;
+}
+function dosyaGoster(d) {
+  acikDosya = d; $('#tarayici').hidden = true; $('#skorGorunum').hidden = true; $('#duzenleyici').hidden = false;
+  yolCiz('#yol2', d.yol, true); $('#dosyaAd').textContent = d.yol;
+  const metin = d.ikili ? '// Bu dosya ikili (binary) ya da şifreli; metin olarak düzenlenemez.' : d.icerik;
+  if (!editor && !window.CodeMirror) {  // CDN yuklenemezse duz metin editoru
+    const t = $('#editorAlan'); t.style.cssText = 'height:62vh;border:0;border-radius:0;font:13px/1.55 var(--mono);resize:vertical';
+    t.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); dosyaKaydet(); } };
+    editor = {setValue: v => t.value = v, getValue: () => t.value, setOption: (k, v) => k === 'readOnly' && (t.readOnly = v), clearHistory() {}, refresh() {}};
+  }
+  if (!editor) editor = CodeMirror.fromTextArea($('#editorAlan'), {lineNumbers: true, indentUnit: 4, tabSize: 4, lineWrapping: false,
+    extraKeys: {'Ctrl-S': () => dosyaKaydet(), 'Cmd-S': () => dosyaKaydet(), Tab: cm => cm.replaceSelection('    ')}});
+  editor.setValue(metin); editor.setOption('mode', mod(d.yol)); editor.setOption('readOnly', d.ikili);
+  editor.clearHistory(); setTimeout(() => editor.refresh(), 30);
+}
+async function dosyaKaydet() {
+  if (!acikDosya || acikDosya.ikili) return;
+  const mesaj = prompt('Commit mesajı', 'Panel: ' + acikDosya.yol.split('/').pop() + ' güncellendi'); if (mesaj === null) return;
+  const r = await dene(() => istek('/api/dosyalar', {method: 'PUT', body: {yol: acikDosya.yol, icerik: editor.getValue(), sha: acikDosya.sha, mesaj}}), 'Kaydedildi');
+  if (r) acikDosya.sha = r.sha;
+}
+async function dosyaSil() {
+  if (!acikDosya || !confirm(acikDosya.yol + ' silinsin mi?')) return;
+  const ust = acikDosya.yol.split('/').slice(0, -1).join('/');
+  if (await dene(() => istek('/api/dosyalar', {method: 'DELETE', body: {yol: acikDosya.yol, sha: acikDosya.sha}}), 'Silindi') !== undefined) klasorAc(ust);
+}
+function yeniDosya() {
+  const ad = prompt('Yeni dosya yolu', (kodYol ? kodYol + '/' : '') + 'yeni.py'); if (!ad) return;
+  dosyaGoster({yol: ad.replace(/^\/+/, ''), sha: null, icerik: '', ikili: false});
+}
+
+/* ---------- anahtarlar ---------- */
+async function anahtarYukle() {
+  const s = await dene(() => istek('/api/secrets')); if (!s) return;
+  $('#hesapListe').innerHTML = s.hesaplar.map(h => `<div class="satir" id="h_${h.ad}">
+    <span class="nokta ${h.guncelleme ? 'iyi' : 'kotu'}"></span>
+    <div class="esnek"><div class="baslik">${esc(h.hesap || h.ad)}</div><div class="alt">${esc(h.aciklama)}</div>
+      <div class="alt durum">${h.guncelleme ? 'Kayıtlı, ' + once(h.guncelleme) : 'Anahtar yok'}</div></div>
+    <button class="btn kucuk ${h.guncelleme ? '' : 'ana'}" onclick="anahtarUret('${h.ad}')">${h.guncelleme ? 'Yenile' : 'Oluştur'}</button></div>`).join('');
+  s.hesaplar.forEach(h => h.is && ['basliyor', 'bekliyor', 'isleniyor'].includes(h.is.durum) && anahtarTakip(h.ad));
+  $('#secretListe').innerHTML = s.secrets.map(x => `<div class="satir"><div class="esnek"><div class="baslik" style="font-family:var(--mono);font-size:13.5px">${esc(x.ad)}</div>
+    <div class="alt">${once(x.guncelleme)} güncellendi</div></div>
+    <button class="btn kucuk" onclick="secretDuzenle('${esc(x.ad)}')">Değiştir</button>
+    <button class="btn kucuk tehlike" onclick="secretSil('${esc(x.ad)}')">Sil</button></div>`).join('') || '<div class="bos">Secret yok.</div>';
+}
+function anahtarGoster(ad, j) {
+  const d = document.querySelector(`#h_${ad} .durum`); if (!d) return;
+  d.innerHTML = esc(j.mesaj || '') + (j.link ? ` <a href="${esc(j.link)}" target="_blank" rel="noopener"><b>Epic girişini aç</b></a>` : '');
+  d.className = 'alt durum ' + (j.durum === 'hata' ? 'kotu' : j.durum === 'tamam' ? 'iyi' : 'sari');
+  d.style.whiteSpace = 'normal';
+  if (j.link && !anahtarGoster.acildi?.[ad]) { (anahtarGoster.acildi ||= {})[ad] = 1; window.open(j.link, '_blank', 'noopener'); }
+  if (j.durum === 'tamam') { bildir('Anahtar kaydedildi', 'iyi'); setTimeout(anahtarYukle, 1200); }
+  else if (j.durum !== 'hata') setTimeout(() => anahtarTakip(ad), 3000);
+}
+const anahtarTakip = ad => istek('/api/anahtar/' + ad).then(j => anahtarGoster(ad, j)).catch(() => {});
+async function anahtarUret(ad) {
+  (anahtarGoster.acildi ||= {})[ad] = 0;
+  const j = await dene(() => istek('/api/anahtar/' + ad, {method: 'POST', body: {}})); if (j) anahtarGoster(ad, j);
+}
+function secretDuzenle(ad = '') {
+  sayfaAc(`<h3>${ad ? esc(ad) + ' değiştir' : 'Yeni secret'}</h3>
+    <form id="secretForm"><label>Ad</label><input id="sAd" value="${esc(ad)}" ${ad ? 'readonly' : ''} placeholder="ORNEK_ANAHTAR" style="font-family:var(--mono)">
+    <label>Değer</label><textarea id="sDeger" rows="5" style="font-family:var(--mono);font-size:13px" placeholder="GitHub değeri şifreli saklar, sonra kimse okuyamaz"></textarea>
+    <p style="margin-top:16px"><button class="btn ana" style="width:100%">Kaydet</button></p></form>`);
+  $('#secretForm').onsubmit = async e => { e.preventDefault();
+    if (await dene(() => istek('/api/secrets/' + encodeURIComponent($('#sAd').value.trim()), {method: 'PUT', body: {deger: $('#sDeger').value}}), 'Secret kaydedildi') !== undefined) { sayfaKapat(); anahtarYukle(); } };
+}
+async function secretSil(ad) {
+  if (!confirm(ad + ' silinsin mi? Bunu kullanan iş akışları çalışmaz.')) return;
+  if (await dene(() => istek('/api/secrets/' + ad, {method: 'DELETE'}), 'Silindi') !== undefined) anahtarYukle();
+}
+
+/* ---------- sunucu ---------- */
+async function sunucuYukle() {
+  const s = await dene(() => istek('/api/sunucu')); if (!s) return;
+  const ram = 1 - s.ram_bos / s.ram_toplam, disk = 1 - s.disk_bos / s.disk_toplam;
+  const g = Math.floor(s.uptime_sn / 86400), sa = Math.floor(s.uptime_sn % 86400 / 3600);
+  $('#sunucuBilgi').innerHTML = `
+    <div class="satir"><div class="esnek"><div class="baslik">${esc(s.host)}</div><div class="alt">${s.cekirdek} çekirdek, ${g} gün ${sa} saattir açık</div></div></div>
+    <div class="satir"><div class="esnek"><div class="yatay" style="justify-content:space-between"><span>RAM</span><span class="gri">${boyut(s.ram_toplam - s.ram_bos)} / ${boyut(s.ram_toplam)}</span></div><div class="cubuk"><i style="width:${ram * 100}%"></i></div></div></div>
+    <div class="satir"><div class="esnek"><div class="yatay" style="justify-content:space-between"><span>Disk</span><span class="gri">${boyut(s.disk_toplam - s.disk_bos)} / ${boyut(s.disk_toplam)}</span></div><div class="cubuk"><i style="width:${disk * 100}%"></i></div></div></div>
+    <div class="satir"><div class="esnek">Yük</div><span class="gri">${s.yuk.join('  ')}</span></div>
+    ${Object.entries(s.servisler).map(([k, v]) => `<div class="satir"><span class="nokta ${v === 'active' ? 'iyi' : 'kotu'}"></span><div class="esnek">${esc(k)}</div><span class="gri">${v === 'active' ? 'çalışıyor' : esc(v)}</span></div>`).join('')}`;
+  $('#termDizin').textContent = s.terminal_dizin;
+  $('#veriAnahtarDurum').textContent = s.veri_anahtari ? 'Kayıtlı, skor dosyaları tablo olarak açılır' : 'Girilmedi: skor dosyalarını tablo olarak göstermek için gir';
+  androidYukle();
+}
+const gecmis = []; let gecmisI = 0;
+$('#termForm').onsubmit = async e => {
+  e.preventDefault(); const k = $('#termGir').value.trim(); if (!k) return;
+  if (k === 'clear') { $('#termCikti').textContent = ''; $('#termGir').value = ''; return; }
+  gecmis.push(k); gecmisI = gecmis.length; $('#termGir').value = '';
+  const c = $('#termCikti'); c.textContent += `\n${$('#termDizin').textContent} $ ${k}\n`;
+  const btn = e.submitter; if (btn) btn.disabled = true;
+  try { const r = await istek('/api/terminal', {method: 'POST', body: {komut: k}});
+    c.textContent += r.cikti + (r.kod ? `\n[çıkış kodu ${r.kod}]` : ''); $('#termDizin').textContent = r.dizin;
+  } catch (err) { c.textContent += '[hata] ' + err.message; }
+  if (btn) btn.disabled = false; c.scrollTop = c.scrollHeight; $('#termGir').focus();
+};
+$('#termGir').onkeydown = e => {
+  if (e.key === 'ArrowUp' && gecmisI > 0) { $('#termGir').value = gecmis[--gecmisI]; e.preventDefault(); }
+  if (e.key === 'ArrowDown') { gecmisI = Math.min(gecmis.length, gecmisI + 1); $('#termGir').value = gecmis[gecmisI] || ''; e.preventDefault(); }
+};
+async function panelGuncelle() {
+  if (!confirm('Panel repodaki son sürümle güncellenip yeniden başlatılsın mı?')) return;
+  if (await dene(() => istek('/api/panel/guncelle', {method: 'POST', body: {}}), 'Güncellendi, yeniden başlıyor') !== undefined) setTimeout(() => location.reload(), 4000);
+}
+async function panelYeniden() {
+  if (await dene(() => istek('/api/panel/yeniden-baslat', {method: 'POST', body: {}}), 'Yeniden başlıyor') !== undefined) setTimeout(() => location.reload(), 4000);
+}
+async function sezonKaydet() { await dene(() => istek('/api/sezon', {method: 'PUT', body: {sezon: $('#sezonGir').value}}), 'Sezon kaydedildi'); }
+function sifreSayfa() {
+  sayfaAc(`<h3>Şifreyi değiştir</h3><form id="sfForm"><label>Mevcut şifre</label><input id="sfEski" type="password" autocomplete="current-password">
+    <label>Yeni şifre</label><input id="sfYeni" type="password" autocomplete="new-password" minlength="8">
+    <p class="not" style="margin:8px 2px">Diğer cihazlardaki oturumlar kapanır.</p>
+    <p><button class="btn ana" style="width:100%">Şifreyi değiştir</button></p></form>`);
+  $('#sfForm').onsubmit = async e => { e.preventDefault();
+    if (await dene(() => istek('/api/ayarlar/sifre', {method: 'PUT', body: {eski: $('#sfEski').value, yeni: $('#sfYeni').value}}), 'Şifre değiştirildi, tekrar giriş yap') !== undefined) { sayfaKapat(); durumBilgi.giris = false; kapiGoster(); } };
+}
+function tokenSayfa() {
+  sayfaAc(`<h3>GitHub token'ı değiştir</h3><form id="tkForm"><label>Yeni token</label><input id="tkYeni" placeholder="github_pat_…" autocomplete="off">
+    <p><button class="btn ana" style="width:100%;margin-top:14px">Kaydet</button></p></form>`);
+  $('#tkForm').onsubmit = async e => { e.preventDefault();
+    if (await dene(() => istek('/api/ayarlar/token', {method: 'PUT', body: {token: $('#tkYeni').value}}), 'Token değiştirildi') !== undefined) sayfaKapat(); };
+}
+
+/* ---------- tema ---------- */
+const TEMALAR = {okyanus: ['Okyanus', '#22d3ee', '#0a7cff', '#061521'], zumrut: ['Zümrüt', '#34d399', '#a3e635', '#04140f'],
+  gunbatimi: ['Gün batımı', '#ff8a3d', '#ffc247', '#1a0b06'], festival: ['Festival', '#ff3d6e', '#ffab2e', '#16060b'],
+  grafit: ['Grafit', '#f1f5f9', '#64748b', '#0c0e11']};
+function temaUygula(t) {
+  if (!TEMALAR[t]) t = 'okyanus';
+  document.documentElement.dataset.tema = t;
+  try { localStorage.setItem('tema', t); } catch (e) {}
+  document.querySelector('meta[name=theme-color]').content = TEMALAR[t][3];
+  if (window.Android?.renk) Android.renk(TEMALAR[t][3]);
+  document.querySelectorAll('#temalar button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+}
+$('#temalar').innerHTML = Object.entries(TEMALAR).map(([k, [ad, a, b]]) =>
+  `<button data-t="${k}" onclick="temaUygula('${k}')"><i style="background:linear-gradient(135deg,${a},${b})"></i>${ad}</button>`).join('');
+temaUygula(document.documentElement.dataset.tema);
+
+/* ---------- dis linkler (Android uygulamasinda tarayicida acilsin) ---------- */
+if (window.Android) {
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]'); if (!a) return;
+    const u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || a.target === '_blank') { e.preventDefault(); Android.disAc(u.href); }
+  }, true);
+  window.open = u => { Android.disAc(new URL(u, location.href).href); return null; };
+}
+
+/* ---------- android ---------- */
+async function androidYukle() {
+  const a = await istek('/api/android').catch(e => ({hata: e.message}));
+  const uygulamada = !!window.Android;
+  let h = '';
+  if (a.hata) h = `<div class="satir"><div class="esnek alt kotu" style="white-space:normal">${esc(a.hata)}</div></div>`;
+  else {
+    const r = a.calisma, [c, y] = r ? renk(r) : ['gri', 'Henüz derlenmedi'];
+    h = `<div class="satir"><span class="nokta ${c}"></span><div class="esnek"><div class="baslik">${r ? 'Son derleme: ' + y : y}</div>
+      <div class="alt">${a.apk ? 'APK hazır, ' + once(a.apk.tarih) + ' (' + boyut(a.apk.boyut) + ')' : 'Derleme yaklaşık 3 dakika sürer'}</div></div>
+      <button class="btn kucuk ${a.apk ? '' : 'ana'}" onclick="androidOlustur()" ${r && r.status !== 'completed' ? 'disabled' : ''}>${a.apk ? 'Yeniden derle' : 'Derle'}</button></div>`;
+    if (a.apk) h += `<div class="satir"><div class="esnek"><div class="baslik">APK'yı indir</div><div class="alt">İndirip aç, "bilinmeyen kaynaklara" izin ver</div></div>
+      <a class="btn kucuk ana" href="/indir/android.apk" download="FNFest-Panel.apk" ${uygulamada ? 'onclick="event.preventDefault();Android.disAc(location.origin+\'/indir/android.apk\')"' : ''}>İndir</a></div>`;
+    if (r && r.status !== 'completed') setTimeout(() => aktif === 'sunucu' && androidYukle(), 15000);
+  }
+  if (uygulamada) h += `<div class="satir tikla" onclick="Android.adresDegistir()"><div class="esnek"><div class="baslik">Panel adresini değiştir</div><div class="alt">Bu uygulama ${esc(location.host)} adresine bağlı</div></div></div>`;
+  $('#androidAlan').innerHTML = h;
+}
+async function androidOlustur() {
+  if (await dene(() => istek('/api/android/derle', {method: 'POST', body: {}}), 'Derleme başladı') !== undefined) setTimeout(androidYukle, 4000);
+}
+
+/* ---------- alt sayfa ---------- */
+function sayfaAc(html) { $('#sayfaIcerik').innerHTML = html; $('#perde').classList.add('acik'); $('#sayfa').classList.add('acik'); }
+function sayfaKapat() { $('#perde').classList.remove('acik'); $('#sayfa').classList.remove('acik'); }
+document.addEventListener('keydown', e => e.key === 'Escape' && sayfaKapat());
+
+if ('serviceWorker' in navigator && !window.Android) navigator.serviceWorker.register('/sw.js').catch(() => {});
+basla();
+</script>
+</body>
+</html>

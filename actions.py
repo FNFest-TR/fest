@@ -40,6 +40,31 @@ def print_progress_bar (iteration, total, prefix = 'Progress:', suffix = 'Comple
 EPIC_REFRESH_TOKEN = os.getenv("EPIC_REFRESH_TOKEN")
 EPIC_BASIC_AUTH = os.getenv("EPIC_BASIC_AUTH")
 DATA_ENCRYPTION_KEY = os.getenv("DATA_ENCRYPTION_KEY")
+# Kalici giris: device auth (suresi dolmaz). JSON {"account_id","device_id","secret"}
+# veya "accountId:deviceId:secret". Varsa refresh token yerine bu kullanilir.
+EPIC_DEVICE_AUTH = os.getenv("EPIC_DEVICE_AUTH")
+# Device auth'un olusturuldugu istemci (fortniteAndroidGameClient, DeviceAuthGenerator ile ayni)
+DEVICE_CLIENT_AUTH = "M2Y2OWU1NmM3NjQ5NDkyYzhjYzI5ZjFhZjA4YThhMTI6YjUxZWU5Y2IxMjIzNGY1MGE2OWVmYTY3ZWY1MzgxMmU="
+
+def parse_device_auth(raw):
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    try:
+        d = json.loads(raw)
+        # DeviceAuthGenerator dosyasi: {"email": {...}} -> ilk hesabi al
+        if "secret" not in d and len(d) >= 1:
+            d = next(iter(d.values()))
+        return {
+            "account_id": d.get("account_id") or d.get("accountId"),
+            "device_id": d.get("device_id") or d.get("deviceId"),
+            "secret": d["secret"],
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
+        parts = raw.split(":")
+        if len(parts) == 3:
+            return {"account_id": parts[0], "device_id": parts[1], "secret": parts[2]}
+    return None
 
 DEFAULT_TIMEOUT_S = 20
 MAX_RETRIES = 6
@@ -129,9 +154,16 @@ def _request(method: str, url: str, *, headers: Optional[Dict[str, str]] = None,
 
 def refresh_token_if_needed():
     global ACCESS_TOKEN, ACCOUNT_ID, TOKEN_EXPIRY_TIME
-    _load_token_ini_if_needed()
-    if not EPIC_BASIC_AUTH or not EPIC_REFRESH_TOKEN:
-        return False
+    device = parse_device_auth(EPIC_DEVICE_AUTH)
+    if device:
+        basic = DEVICE_CLIENT_AUTH
+        form = {"grant_type": "device_auth", **device, "token_type": "eg1"}
+    else:
+        _load_token_ini_if_needed()
+        if not EPIC_BASIC_AUTH or not EPIC_REFRESH_TOKEN:
+            return False
+        basic = EPIC_BASIC_AUTH
+        form = {"grant_type": "refresh_token", "refresh_token": EPIC_REFRESH_TOKEN, "token_type": "eg1"}
     if time.time() > TOKEN_EXPIRY_TIME:
         try:
             response = _request(
@@ -139,14 +171,18 @@ def refresh_token_if_needed():
                 "https://account-public-service-prod.ol.epicgames.com/account/api/oauth/token",
                 headers={
                     "Content-Type": "application/x-www-form-urlencoded",
-                    "Authorization": f"Basic {EPIC_BASIC_AUTH}",
+                    "Authorization": f"Basic {basic}",
                 },
-                data={"grant_type": "refresh_token", "refresh_token": EPIC_REFRESH_TOKEN, "token_type": "eg1"},
+                data=form,
                 timeout=DEFAULT_TIMEOUT_S,
             )
             if response.status_code != 200:
+                print(f"\nGiris hatasi {response.status_code}: {response.text[:300]}")
                 return False
             token_data: Dict[str, Any] = response.json()
+            if not ACCESS_TOKEN:
+                yontem = "KALICI ANAHTAR (device auth)" if device else "eski refresh token"
+                print(f"Giris basarili: {yontem}, hesap: {token_data.get('displayName') or token_data.get('account_id')}")
             ACCESS_TOKEN = token_data.get('access_token')
             ACCOUNT_ID = token_data.get('account_id')
             TOKEN_EXPIRY_TIME = time.time() + (token_data.get('expires_in', 7200) - 200)
@@ -214,7 +250,7 @@ def main(instrument, output_dir):
     # En başta token almayı zorla: token yoksa boş boş progress basmasın.
     if not refresh_token_if_needed() or not ACCESS_TOKEN or not ACCOUNT_ID:
         print("HATA: Epic access token alınamadı. Secrets/env değişkenleri job'a aktarılmıyor olabilir.")
-        print("Beklenen env: EPIC_BASIC_AUTH, EPIC_REFRESH_TOKEN (ve DATA_ENCRYPTION_KEY).")
+        print("Beklenen env: EPIC_DEVICE_AUTH (veya EPIC_BASIC_AUTH + EPIC_REFRESH_TOKEN) ve DATA_ENCRYPTION_KEY.")
         return
     
     # Sezonları Belirle (season.json -> "seasons": taranacak sezonlar)
@@ -295,7 +331,8 @@ def main(instrument, output_dir):
                     dir_path = f"{output_dir}/leaderboards/season{current_season}/{sid}"
                     os.makedirs(dir_path, exist_ok=True)
                     
-                    json_str = json.dumps(parsed, ensure_ascii=False, indent=4)
+                    # Bosluksuz JSON: ayni veri, ~yarisi kadar yer
+                    json_str = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
                     encrypted = fernet.encrypt(json_str.encode())
                     
                     with open(f"{dir_path}/{instrument}_{page}.json", 'wb') as f:
@@ -307,5 +344,54 @@ def main(instrument, output_dir):
                     print(f"\nİstek Hatası: {type(e).__name__}: {e} | URL: {url}")
                     break
 
+def sezon_bul():
+    """Epic'te yeni sezon acildiysa season.json'u kendiliginden gunceller."""
+    if not refresh_token_if_needed():
+        print("HATA: giris yapilamadi, season.json degismedi.")
+        return
+    try:
+        with open("season.json", "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        cfg = {}
+    mevcut = max(cfg.get("seasons") or [DEFAULT_SEASON])
+    try:
+        resp = session.get(SONGS_API_URL, timeout=DEFAULT_TIMEOUT_S).json()
+        songs = [v["track"] for v in resp.values() if isinstance(v, dict) and "track" in v][:5]
+    except Exception as e:
+        print(f"Sarki listesi alinamadi: {e}")
+        return
+
+    def sezon_var(n):
+        for song in songs:
+            eid = song.get("su")
+            if not eid:
+                continue
+            url = (
+                "https://events-public-service-live.ol.epicgames.com/api/v1/leaderboards/FNFestival/"
+                f"season{n:03d}_{eid}/{eid}_Solo_Guitar/{ACCOUNT_ID}"
+                "?page=0&rank=0&teamAccountIds=&appId=Fortnite&showLiveSessions=false"
+            )
+            r = _request("GET", url, headers={"Authorization": f"Bearer {ACCESS_TOKEN}"})
+            if r.status_code == 200 and r.json().get("entries"):
+                return True
+        return False
+
+    yeni = mevcut
+    while yeni < mevcut + 3 and sezon_var(yeni + 1):
+        yeni += 1
+    if yeni == mevcut:
+        print(f"Sezon degismedi: {mevcut}")
+        return
+    print(f"YENI SEZON: {mevcut} -> {yeni}")
+    cfg["seasons"] = [yeni]            # sadece guncel sezon taranir
+    cfg["keep"] = [mevcut, yeni]       # bir onceki sezonun son hali de saklanir (yer daralirsa gece isi siler)
+    with open("season.json", "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--sezon-bul":
+        sezon_bul()
+        sys.exit(0)
     main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ".")

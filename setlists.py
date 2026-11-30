@@ -48,14 +48,39 @@ def load_ini_values(path: str = "token.ini") -> Dict[str, str]:
     return out
 
 
-def get_timeline(basic_auth_b64: str, refresh_token: str) -> dict:
+DEVICE_CLIENT_AUTH = "M2Y2OWU1NmM3NjQ5NDkyYzhjYzI5ZjFhZjA4YThhMTI6YjUxZWU5Y2IxMjIzNGY1MGE2OWVmYTY3ZWY1MzgxMmU="
+
+
+def parse_device_auth(raw: str) -> Optional[Dict[str, str]]:
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    try:
+        d = json.loads(raw)
+        # DeviceAuthGenerator dosyasi: {"email": {...}} -> ilk hesabi al
+        if "secret" not in d and len(d) >= 1:
+            d = next(iter(d.values()))
+        return {
+            "account_id": d.get("account_id") or d.get("accountId"),
+            "device_id": d.get("device_id") or d.get("deviceId"),
+            "secret": d["secret"],
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
+        parts = raw.split(":")
+        if len(parts) == 3:
+            return {"account_id": parts[0], "device_id": parts[1], "secret": parts[2]}
+    return None
+
+
+def get_timeline(basic_auth_b64: str, refresh_token: str, device: Optional[Dict[str, str]] = None) -> dict:
+    if device:
+        basic_auth_b64 = DEVICE_CLIENT_AUTH
+        oauth_data = {"grant_type": "device_auth", **device}
+    else:
+        oauth_data = {"grant_type": "refresh_token", "refresh_token": refresh_token}
     oauth_headers = {
         "Authorization": f"basic {basic_auth_b64}",
         "Content-Type": "application/x-www-form-urlencoded",
-    }
-    oauth_data = {
-        "grant_type": "refresh_token",
-        "refresh_token": refresh_token,
     }
     oauth_response = requests.post(
         OAUTH_TOKEN_URL, headers=oauth_headers, data=oauth_data, timeout=30
@@ -255,12 +280,14 @@ def main() -> None:
     basic_auth = os.getenv("EPIC_BASIC_AUTH", ini.get("EPIC_BASIC_AUTH", "")).strip()
     daily = os.getenv("EPIC_DAILY", ini.get("EPIC_DAILY", "")).strip()
 
-    if not basic_auth:
-        raise RuntimeError("EPIC_BASIC_AUTH eksik (secret veya token.ini [EPIC_GAMES]).")
-    if not daily:
-        raise RuntimeError("EPIC_DAILY eksik (secret veya token.ini [EPIC_GAMES]). Epic refresh_token olmali.")
+    device = parse_device_auth(os.getenv("EPIC_DEVICE_AUTH", ""))
+    if not device:
+        if not basic_auth:
+            raise RuntimeError("EPIC_BASIC_AUTH eksik (secret veya token.ini [EPIC_GAMES]).")
+        if not daily:
+            raise RuntimeError("EPIC_DAILY eksik (secret veya token.ini [EPIC_GAMES]). Epic refresh_token olmali.")
 
-    timeline = get_timeline(basic_auth, daily)
+    timeline = get_timeline(basic_auth, daily, device)
     by_track_id, by_sn = fetch_spark_catalog()
     setlists = extract_setlists(timeline, by_track_id, by_sn)
     write_outputs("songs", setlists)

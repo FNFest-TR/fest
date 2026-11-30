@@ -32,12 +32,12 @@ jobs:
 
           # 2) Gecmisi olmayan yeni dal: season14 hicbir commit'te kalmaz
           git checkout --orphan gecici_dal
-          git rm -r --cached . -q || true
+          git read-tree --empty   # index'i tamamen bosalt
           git branch -D main || true
           git branch -m main
 
           # 3) Temel dosyalar
-          git add .github/ actions.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
+          git add .github/ tools/ panel/ android/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
           git commit -m "Temel repo dosyalari (season14 silindi)"
           git push origin main --force
 
