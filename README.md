@@ -73,7 +73,7 @@ Sistem, aşağıdakileri içeren detaylı ve sayfalanmış JSON dosyaları üret
 ## 🔑 Kalıcı Giriş (token yenileme yok)
 
 1. `tools/KALICI_ANAHTAR_OLUSTUR.bat` dosyasına çift tıkla, açılan sayfada Epic hesabınla giriş yap.
-2. Panoya kopyalanan değeri GitHub → Settings → Secrets → Actions'a `EPIC_DEVICE_AUTH` adıyla yapıştır (2. hesap `EPIC_DEVICE_AUTH_1`, 3. hesap `EPIC_DEVICE_AUTH_2`).
+2. Panoya kopyalanan değeri GitHub → Settings → Secrets → Actions'a `EPIC_DEVICE_AUTH` adıyla yapıştır (2. hesap `EPIC_DEVICE_AUTH_1`, 3. hesap `EPIC_DEVICE_AUTH_2`, 4. hesap `EPIC_DEVICE_AUTH_3`).
 
 Bu anahtarların süresi dolmaz (Epic şifresi değişmedikçe). Yeni sezon açılınca `season.json` da kendiliğinden güncellenir.
 

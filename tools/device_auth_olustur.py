@@ -101,7 +101,7 @@ def main():
     print(f"\n\nTAMAM! Hesap: {name}")
     print("Secret degeri" + (" panoya kopyalandi" if copied else "") + ":\n")
     print(value)
-    print("\nGitHub'da 'New repository secret' > isim: EPIC_DEVICE_AUTH (2. hesap _1, 3. hesap _2) > Ctrl+V > Kaydet.")
+    print("\nGitHub'da 'New repository secret' > isim: EPIC_DEVICE_AUTH (2. hesap _1, 3. hesap _2, 4. hesap _3) > Ctrl+V > Kaydet.")
     print(f"Ayrica device_auth_{name}.json dosyasina kaydedildi (kimseyle paylasma, repoya yukleme).")
     webbrowser.open(REPO_SECRETS)
 

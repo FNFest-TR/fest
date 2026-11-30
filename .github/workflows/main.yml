@@ -45,56 +45,55 @@ jobs:
     needs: sezon
     runs-on: ubuntu-latest
     strategy:
-      max-parallel: 3 # Tüm enstrümanlar için limiti artırdık
+      # 4 hesap: siradaki 4 sorgu her zaman farkli hesaplarla ayni anda calisir
+      max-parallel: 4
+      fail-fast: false
       matrix:
         include:
           - instrument: 'Solo_Guitar'
-            token_secret: 'EPIC_REFRESH_TOKEN'
             device_secret: 'EPIC_DEVICE_AUTH'
-            gorunen_isim: 'Gitar Sorgusu'
+            token_secret: 'EPIC_REFRESH_TOKEN'
+            gorunen_isim: 'Gitar Sorgusu (1. hesap)'
 
           - instrument: 'Solo_Bass'
-            token_secret: 'EPIC_REFRESH_TOKEN'
-            device_secret: 'EPIC_DEVICE_AUTH'
-            gorunen_isim: 'Bass Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_1'
+            token_secret: 'EPIC_REFRESH_TOKEN_1'
+            gorunen_isim: 'Bass Sorgusu (2. hesap)'
 
           - instrument: 'Solo_Drums'
-            token_secret: 'EPIC_REFRESH_TOKEN'
-            device_secret: 'EPIC_DEVICE_AUTH'
-            gorunen_isim: 'Bateri Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_2'
+            token_secret: 'EPIC_REFRESH_TOKEN_2'
+            gorunen_isim: 'Bateri Sorgusu (3. hesap)'
 
           - instrument: 'Solo_Vocals'
-            token_secret: 'EPIC_REFRESH_TOKEN_1'
-            device_secret: 'EPIC_DEVICE_AUTH_1'
-            gorunen_isim: 'Vokal Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_3'
+            token_secret: 'EPIC_REFRESH_TOKEN_3'
+            gorunen_isim: 'Vokal Sorgusu (4. hesap)'
 
           - instrument: 'Solo_PeripheralGuitar'
-            token_secret: 'EPIC_REFRESH_TOKEN_1'
-            device_secret: 'EPIC_DEVICE_AUTH_1'
-            gorunen_isim: 'Pro Gitar Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH'
+            token_secret: 'EPIC_REFRESH_TOKEN'
+            gorunen_isim: 'Pro Gitar Sorgusu (1. hesap)'
 
           - instrument: 'Solo_PeripheralBass'
-            token_secret: 'EPIC_REFRESH_TOKEN_1'
             device_secret: 'EPIC_DEVICE_AUTH_1'
-            gorunen_isim: 'Pro Bass Sorgusu'
+            token_secret: 'EPIC_REFRESH_TOKEN_1'
+            gorunen_isim: 'Pro Bass Sorgusu (2. hesap)'
 
-          # --- YENİ EKLENEN ENSTRÜMANLAR ---
           - instrument: 'Solo_PeripheralDrums'
-            token_secret: 'EPIC_REFRESH_TOKEN_2'
             device_secret: 'EPIC_DEVICE_AUTH_2'
-            gorunen_isim: 'Pro Bateri Sorgusu'
+            token_secret: 'EPIC_REFRESH_TOKEN_2'
+            gorunen_isim: 'Pro Bateri Sorgusu (3. hesap)'
 
           - instrument: 'Solo_PeripheralCymbals'
-            token_secret: 'EPIC_REFRESH_TOKEN_2'
-            device_secret: 'EPIC_DEVICE_AUTH_2'
-            gorunen_isim: 'Pro Zil Sorgusu'
+            device_secret: 'EPIC_DEVICE_AUTH_3'
+            token_secret: 'EPIC_REFRESH_TOKEN_3'
+            gorunen_isim: 'Pro Zil Sorgusu (4. hesap)'
 
           - instrument: 'Solo_PeripheralVocals'
-            token_secret: 'EPIC_REFRESH_TOKEN_2'
-            device_secret: 'EPIC_DEVICE_AUTH_2'
-            gorunen_isim: 'Pro Vokal Sorgusu'
-
-      fail-fast: false
+            device_secret: 'EPIC_DEVICE_AUTH'
+            token_secret: 'EPIC_REFRESH_TOKEN'
+            gorunen_isim: 'Pro Vokal Sorgusu (1. hesap)'
 
     steps:
       - name: Checkout repository

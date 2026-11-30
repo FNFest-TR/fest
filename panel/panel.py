@@ -32,9 +32,10 @@ ACC = "https://account-public-service-prod.ol.epicgames.com/account/api"
 SWITCH = base64.b64encode(b"98f7e42c2e3a4f86a74eb43fbb41ed39:0a2449a2-001a-451e-afec-3e812901c4d7").decode()
 ANDROID = base64.b64encode(b"3f69e56c7649492c8cc29f1af08a8a12:b51ee9cb12234f50a69efa67ef53812e").decode()
 HESAPLAR = {
-    "EPIC_DEVICE_AUTH": "1. hesap: Gitar, Bass, Bateri, sezon ve setlist",
-    "EPIC_DEVICE_AUTH_1": "2. hesap: Vokal, Pro Gitar, Pro Bass",
-    "EPIC_DEVICE_AUTH_2": "3. hesap: Pro Bateri, Pro Zil, Pro Vokal",
+    "EPIC_DEVICE_AUTH": "1. hesap: Gitar, Pro Gitar, Pro Vokal, sezon ve setlist",
+    "EPIC_DEVICE_AUTH_1": "2. hesap: Bass, Pro Bass",
+    "EPIC_DEVICE_AUTH_2": "3. hesap: Bateri, Pro Bateri",
+    "EPIC_DEVICE_AUTH_3": "4. hesap: Vokal, Pro Zil",
 }
 
 app = Flask(__name__)
