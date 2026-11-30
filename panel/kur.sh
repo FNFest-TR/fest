@@ -7,7 +7,7 @@
 set -euo pipefail
 
 DIR=/opt/fest-panel
-RAW=https://raw.githubusercontent.com/FNFest-TR/fest/main/panel
+RAW=https://raw.githubusercontent.com/FNFest-TR/fest/${PANEL_DAL:-main}/panel
 PORT=8080
 
 [ "$(id -u)" -eq 0 ] || { echo "Bu komutu sudo ile calistir."; exit 1; }
