@@ -180,6 +180,9 @@ def refresh_token_if_needed():
                 print(f"\nGiris hatasi {response.status_code}: {response.text[:300]}")
                 return False
             token_data: Dict[str, Any] = response.json()
+            if not ACCESS_TOKEN:
+                yontem = "KALICI ANAHTAR (device auth)" if device else "eski refresh token"
+                print(f"Giris basarili: {yontem}, hesap: {token_data.get('displayName') or token_data.get('account_id')}")
             ACCESS_TOKEN = token_data.get('access_token')
             ACCOUNT_ID = token_data.get('account_id')
             TOKEN_EXPIRY_TIME = time.time() + (token_data.get('expires_in', 7200) - 200)
