@@ -26,7 +26,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 BURASI = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.environ.get("PANEL_CONFIG", "/opt/fest-panel/config.json")
 REPO = os.environ.get("PANEL_REPO", "FNFest-TR/fest")
-RAW = f"https://raw.githubusercontent.com/{REPO}/main/panel"
+RAW = f"https://raw.githubusercontent.com/{REPO}/{os.environ.get('PANEL_DAL', 'main')}/panel"
 GH = "https://api.github.com"
 ACC = "https://account-public-service-prod.ol.epicgames.com/account/api"
 SWITCH = base64.b64encode(b"98f7e42c2e3a4f86a74eb43fbb41ed39:0a2449a2-001a-451e-afec-3e812901c4d7").decode()
@@ -318,7 +318,7 @@ def run_jobs(rid):
 def job_log(jid):
     r = gh("GET", f"/repos/{REPO}/actions/jobs/{jid}/logs", allow_redirects=True)
     if not r.ok:
-        raise Hata(f"Log alinamadi ({r.status_code}). Is hala calisiyor olabilir.")
+        raise Hata("Bu işin logu iş bitince görünür." if r.status_code == 404 else f"Log alınamadı ({r.status_code}).")
     metin = r.text
     return jsonify(log=metin[-300_000:], kirpildi=len(metin) > 300_000)
 

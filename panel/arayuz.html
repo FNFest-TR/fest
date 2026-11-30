@@ -35,7 +35,9 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{margin:0;min-height:100%;background:var(--zemin);color:var(--yazi);font:15px/1.5 var(--govde)}
+html{background:var(--zemin)}
+html,body{margin:0;min-height:100%;color:var(--yazi);font:15px/1.5 var(--govde)}
+body{background:transparent}
 body{overflow-x:hidden}
 button,input,textarea,select{font:inherit;color:inherit}
 a{color:var(--vurgu)}
@@ -352,7 +354,7 @@ function once(iso) {
 }
 const tarih = iso => new Date(iso).toLocaleString('tr-TR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 function renk(r) {
-  if (r.status !== 'completed') return ['sari', r.status === 'queued' ? 'Sırada' : 'Çalışıyor'];
+  if (r.status !== 'completed') return ['sari', 'Çalışıyor'];
   if (r.conclusion === 'success') return ['iyi', 'Başarılı'];
   if (r.conclusion === 'cancelled') return ['gri', 'İptal edildi'];
   if (r.conclusion === 'skipped') return ['gri', 'Atlandı'];
