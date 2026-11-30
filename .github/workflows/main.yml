@@ -31,6 +31,7 @@ jobs:
       - name: Yeni sezon acildi mi?
         env:
           EPIC_DEVICE_AUTH: ${{ secrets.EPIC_DEVICE_AUTH }}
+          EPIC_DEVICE_CLIENT: ${{ secrets.EPIC_DEVICE_CLIENT }}
           EPIC_REFRESH_TOKEN: ${{ secrets.EPIC_REFRESH_TOKEN }}
           EPIC_BASIC_AUTH: ${{ secrets.EPIC_BASIC_AUTH }}
         run: python actions.py --sezon-bul
@@ -122,6 +123,7 @@ jobs:
       - name: Veriler İndiriliyor...
         env:
           EPIC_DEVICE_AUTH: ${{ secrets[matrix.device_secret] }}
+          EPIC_DEVICE_CLIENT: ${{ secrets.EPIC_DEVICE_CLIENT }}
           EPIC_REFRESH_TOKEN: ${{ secrets[matrix.token_secret] }}
           EPIC_BASIC_AUTH: ${{ secrets.EPIC_BASIC_AUTH }}
           DATA_ENCRYPTION_KEY: ${{ secrets.DATA_ENCRYPTION_KEY }}
@@ -221,7 +223,7 @@ jobs:
           git checkout --orphan gecici_dal
           git read-tree --empty   # index'i tamamen bosalt
 
-          git add .github/ tools/ panel/ android/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
+          git add .github/ actions.py depolama.py season.json setlists.py songs/ requirements.txt README.md .gitignore || true
           git commit -m "Temel repo dosyalari"
 
           # Skorlari parca parca gecici "yeni" dalina yukle (buyuk push hatasi olmaz)

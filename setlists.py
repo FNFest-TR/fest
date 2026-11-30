@@ -48,7 +48,7 @@ def load_ini_values(path: str = "token.ini") -> Dict[str, str]:
     return out
 
 
-DEVICE_CLIENT_AUTH = "M2Y2OWU1NmM3NjQ5NDkyYzhjYzI5ZjFhZjA4YThhMTI6YjUxZWU5Y2IxMjIzNGY1MGE2OWVmYTY3ZWY1MzgxMmU="
+DEVICE_CLIENT_AUTH = os.getenv("EPIC_DEVICE_CLIENT", "").strip()
 
 
 def parse_device_auth(raw: str) -> Optional[Dict[str, str]]:
@@ -74,6 +74,8 @@ def parse_device_auth(raw: str) -> Optional[Dict[str, str]]:
 
 def get_timeline(basic_auth_b64: str, refresh_token: str, device: Optional[Dict[str, str]] = None) -> dict:
     if device:
+        if not DEVICE_CLIENT_AUTH:
+            raise RuntimeError("EPIC_DEVICE_CLIENT secret'i eksik, kalici anahtarla giris yapilamaz.")
         basic_auth_b64 = DEVICE_CLIENT_AUTH
         oauth_data = {"grant_type": "device_auth", **device}
     else:
