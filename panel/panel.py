@@ -1,42 +1,45 @@
 """
-FNFest Yonetim Paneli - Oracle sunucusunda calisir.
+FNFest Yonetim Paneli (tam yetki) - Oracle sunucusunda calisir.
 
-- Son calismalari gosterir, "Simdi Calistir" ile gece isini elle baslatir
-- Epic hesaplari icin kalici anahtari (device auth) uretir ve GitHub secret'ina KENDISI kaydeder
-- season.json'u duzenler, depo boyutunu gosterir
-
-Ayarlar: /opt/fest-panel/config.json (ilk acilista panelden girilir)
+Arayuz: arayuz.html (tek sayfa). Bu dosya JSON API + giris/kurulum.
+Ayarlar: /opt/fest-panel/config.json (izin 600)
 """
 import base64
 import json
 import os
 import secrets
+import shutil
+import subprocess
 import threading
 import time
+from datetime import timedelta
 from functools import wraps
 
 import requests
-from flask import Flask, jsonify, redirect, render_template_string, request, session, url_for
+from flask import Flask, jsonify, request, send_file, session
 from nacl import encoding, public
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
+BURASI = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.environ.get("PANEL_CONFIG", "/opt/fest-panel/config.json")
 REPO = os.environ.get("PANEL_REPO", "FNFest-TR/fest")
-WORKFLOW = "main.yml"
+RAW = f"https://raw.githubusercontent.com/{REPO}/main/panel"
 GH = "https://api.github.com"
 ACC = "https://account-public-service-prod.ol.epicgames.com/account/api"
 SWITCH = base64.b64encode(b"98f7e42c2e3a4f86a74eb43fbb41ed39:0a2449a2-001a-451e-afec-3e812901c4d7").decode()
 ANDROID = base64.b64encode(b"3f69e56c7649492c8cc29f1af08a8a12:b51ee9cb12234f50a69efa67ef53812e").decode()
-HESAPLAR = [
-    ("EPIC_DEVICE_AUTH", "1. hesap (Gitar, Bass, Bateri + sezon/setlist)"),
-    ("EPIC_DEVICE_AUTH_1", "2. hesap (Vokal, Pro Gitar, Pro Bass)"),
-    ("EPIC_DEVICE_AUTH_2", "3. hesap (Pro Bateri, Pro Zil, Pro Vokal)"),
-]
+HESAPLAR = {
+    "EPIC_DEVICE_AUTH": "1. hesap: Gitar, Bass, Bateri, sezon ve setlist",
+    "EPIC_DEVICE_AUTH_1": "2. hesap: Vokal, Pro Gitar, Pro Bass",
+    "EPIC_DEVICE_AUTH_2": "3. hesap: Pro Bateri, Pro Zil, Pro Vokal",
+}
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 
-# ---------------- ayarlar ----------------
+# ================= ayarlar =================
 def load_cfg():
     try:
         with open(CONFIG_PATH, encoding="utf-8") as f:
@@ -45,7 +48,7 @@ def load_cfg():
         return {}
 
 
-def save_cfg(cfg):
+def save_cfg():
     os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
     tmp = CONFIG_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -57,42 +60,330 @@ def save_cfg(cfg):
 cfg = load_cfg()
 if "flask_secret" not in cfg:
     cfg["flask_secret"] = secrets.token_hex(32)
-    save_cfg(cfg)
+    save_cfg()
 app.secret_key = cfg["flask_secret"]
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_SECURE=os.environ.get("PANEL_HTTPS") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+)
 
 
-def giris_gerekli(f):
+def kurulu():
+    return bool(cfg.get("password_hash") and cfg.get("github_token"))
+
+
+class Hata(Exception):
+    def __init__(self, mesaj, kod=400):
+        super().__init__(mesaj)
+        self.kod = kod
+
+
+@app.errorhandler(Hata)
+def _hata(e):
+    return jsonify(hata=str(e)), e.kod
+
+
+def api(f):
+    """Giris + CSRF kontrolu (sadece kendi arayuzumuzden gelen JSON istekleri)."""
     @wraps(f)
     def w(*a, **k):
-        if not cfg.get("password_hash") or not cfg.get("github_token"):
-            return redirect(url_for("kurulum"))
         if not session.get("ok"):
-            return redirect(url_for("giris"))
+            return jsonify(hata="Giris gerekli"), 401
+        if request.method != "GET" and request.headers.get("X-Panel") != "1":
+            return jsonify(hata="Gecersiz istek"), 403
         return f(*a, **k)
     return w
 
 
-# ---------------- GitHub ----------------
+def govde():
+    return request.get_json(silent=True) or {}
+
+
+# ================= giris / kurulum =================
+denemeler = {}  # ip -> [sayi, kilit_bitis]
+
+
+@app.get("/")
+def index():
+    return send_file(os.path.join(BURASI, "arayuz.html"))
+
+
+@app.get("/api/durum")
+def durum():
+    return jsonify(kurulu=kurulu(), giris=bool(session.get("ok")), repo=REPO)
+
+
+@app.post("/api/kurulum")
+def kurulum():
+    if kurulu():
+        raise Hata("Panel zaten kurulu", 403)
+    b = govde()
+    sifre, token = b.get("sifre", ""), (b.get("token") or "").strip()
+    if len(sifre) < 8:
+        raise Hata("Sifre en az 8 karakter olsun.")
+    cfg["github_token"] = token
+    if gh("GET", f"/repos/{REPO}/actions/secrets/public-key").status_code != 200:
+        cfg.pop("github_token", None)
+        raise Hata("GitHub token calismadi. Actions, Secrets, Contents, Workflows yetkilerini kontrol et.")
+    cfg["password_hash"] = generate_password_hash(sifre)
+    save_cfg()
+    session.permanent = True
+    session["ok"] = True
+    return jsonify(ok=True)
+
+
+@app.post("/api/giris")
+def giris():
+    ip = request.remote_addr or "?"
+    sayi, kilit = denemeler.get(ip, [0, 0])
+    if time.time() < kilit:
+        raise Hata(f"Cok fazla hatali deneme. {int(kilit - time.time()) // 60 + 1} dk sonra tekrar dene.", 429)
+    if check_password_hash(cfg.get("password_hash", "x:x$x"), govde().get("sifre", "")):
+        denemeler.pop(ip, None)
+        session.permanent = True
+        session["ok"] = True
+        return jsonify(ok=True)
+    sayi += 1
+    denemeler[ip] = [sayi, time.time() + 900 if sayi >= 5 else 0]
+    time.sleep(1)
+    raise Hata("Sifre yanlis.", 401)
+
+
+@app.post("/api/cikis")
+def cikis():
+    session.clear()
+    return jsonify(ok=True)
+
+
+@app.put("/api/ayarlar/sifre")
+@api
+def sifre_degistir():
+    b = govde()
+    if not check_password_hash(cfg["password_hash"], b.get("eski", "")):
+        raise Hata("Mevcut sifre yanlis.", 401)
+    if len(b.get("yeni", "")) < 8:
+        raise Hata("Yeni sifre en az 8 karakter olsun.")
+    cfg["password_hash"] = generate_password_hash(b["yeni"])
+    cfg["flask_secret"] = secrets.token_hex(32)  # diger tum oturumlari dusur
+    save_cfg()
+    app.secret_key = cfg["flask_secret"]
+    return jsonify(ok=True)
+
+
+@app.put("/api/ayarlar/token")
+@api
+def token_degistir():
+    eski = cfg.get("github_token")
+    cfg["github_token"] = (govde().get("token") or "").strip()
+    if gh("GET", f"/repos/{REPO}").status_code != 200:
+        cfg["github_token"] = eski
+        raise Hata("Token calismadi.")
+    save_cfg()
+    return jsonify(ok=True)
+
+
+# ================= GitHub =================
 def gh(method, path, **kw):
-    r = requests.request(method, f"{GH}{path}", timeout=30, headers={
+    url = path if path.startswith("http") else f"{GH}{path}"
+    return requests.request(method, url, timeout=60, headers={
         "Authorization": f"Bearer {cfg.get('github_token', '')}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }, **kw)
-    return r
+
+
+def ghj(method, path, **kw):
+    r = gh(method, path, **kw)
+    if not r.ok:
+        try:
+            m = r.json().get("message", r.text[:200])
+        except ValueError:
+            m = r.text[:200]
+        raise Hata(f"GitHub {r.status_code}: {m}", 502 if r.status_code >= 500 else 400)
+    return r.json() if r.content else {}
 
 
 def secret_kaydet(name, value):
-    key = gh("GET", f"/repos/{REPO}/actions/secrets/public-key")
-    key.raise_for_status()
-    k = key.json()
+    k = ghj("GET", f"/repos/{REPO}/actions/secrets/public-key")
     box = public.SealedBox(public.PublicKey(k["key"].encode(), encoding.Base64Encoder()))
     enc = base64.b64encode(box.encrypt(value.encode())).decode()
-    r = gh("PUT", f"/repos/{REPO}/actions/secrets/{name}", json={"encrypted_value": enc, "key_id": k["key_id"]})
-    r.raise_for_status()
+    ghj("PUT", f"/repos/{REPO}/actions/secrets/{name}", json={"encrypted_value": enc, "key_id": k["key_id"]})
 
 
-# ---------------- Epic device auth (arka planda) ----------------
+@app.get("/api/ozet")
+@api
+def ozet():
+    repo = ghj("GET", f"/repos/{REPO}")
+    runs = ghj("GET", f"/repos/{REPO}/actions/runs", params={"per_page": 6}).get("workflow_runs", [])
+    return jsonify(
+        boyut_mb=round(repo.get("size", 0) / 1024),
+        dal=repo.get("default_branch"),
+        url=repo.get("html_url"),
+        sezon=sezon_oku()[0],
+        calismalar=[run_ozet(r) for r in runs],
+    )
+
+
+def run_ozet(r):
+    return {k: r.get(k) for k in ("id", "name", "status", "conclusion", "created_at", "event", "html_url",
+                                  "run_number", "head_branch", "display_title", "workflow_id")}
+
+
+# --- is akislari ---
+@app.get("/api/workflows")
+@api
+def workflows():
+    w = ghj("GET", f"/repos/{REPO}/actions/workflows", params={"per_page": 100}).get("workflows", [])
+    return jsonify([{k: x.get(k) for k in ("id", "name", "path", "state")} for x in w])
+
+
+@app.post("/api/workflows/<int:wid>/<islem>")
+@api
+def workflow_islem(wid, islem):
+    if islem == "calistir":
+        ghj("POST", f"/repos/{REPO}/actions/workflows/{wid}/dispatches",
+            json={"ref": govde().get("ref") or "main"})
+    elif islem in ("enable", "disable"):
+        ghj("PUT", f"/repos/{REPO}/actions/workflows/{wid}/{islem}")
+    else:
+        raise Hata("Bilinmeyen islem")
+    return jsonify(ok=True)
+
+
+@app.get("/api/runs")
+@api
+def runs():
+    wid = request.args.get("workflow")
+    yol = f"/repos/{REPO}/actions/workflows/{wid}/runs" if wid else f"/repos/{REPO}/actions/runs"
+    r = ghj("GET", yol, params={"per_page": 30})
+    return jsonify([run_ozet(x) for x in r.get("workflow_runs", [])])
+
+
+@app.post("/api/runs/<int:rid>/<islem>")
+@api
+def run_islem(rid, islem):
+    yol = {"iptal": "cancel", "tekrar": "rerun", "hatalilari": "rerun-failed-jobs"}.get(islem)
+    if not yol:
+        raise Hata("Bilinmeyen islem")
+    ghj("POST", f"/repos/{REPO}/actions/runs/{rid}/{yol}")
+    return jsonify(ok=True)
+
+
+@app.delete("/api/runs/<int:rid>")
+@api
+def run_sil(rid):
+    ghj("DELETE", f"/repos/{REPO}/actions/runs/{rid}")
+    return jsonify(ok=True)
+
+
+@app.get("/api/runs/<int:rid>/jobs")
+@api
+def run_jobs(rid):
+    j = ghj("GET", f"/repos/{REPO}/actions/runs/{rid}/jobs", params={"per_page": 50}).get("jobs", [])
+    return jsonify([{
+        "id": x["id"], "name": x["name"], "status": x["status"], "conclusion": x["conclusion"],
+        "steps": [{"name": s["name"], "conclusion": s.get("conclusion"), "status": s["status"]}
+                  for s in x.get("steps", [])],
+    } for x in j])
+
+
+@app.get("/api/jobs/<int:jid>/log")
+@api
+def job_log(jid):
+    r = gh("GET", f"/repos/{REPO}/actions/jobs/{jid}/logs", allow_redirects=True)
+    if not r.ok:
+        raise Hata(f"Log alinamadi ({r.status_code}). Is hala calisiyor olabilir.")
+    metin = r.text
+    return jsonify(log=metin[-300_000:], kirpildi=len(metin) > 300_000)
+
+
+# --- dosyalar / kod ---
+METIN_UZANTILARI = (".py", ".yml", ".yaml", ".json", ".md", ".txt", ".sh", ".bat", ".html", ".css", ".js",
+                    ".ini", ".toml", ".cfg", ".gitignore", ".backup", ".csv", ".xml", ".ts")
+
+
+@app.get("/api/dosyalar")
+@api
+def dosyalar():
+    yol = request.args.get("yol", "").strip("/")
+    ref = request.args.get("ref") or None
+    r = ghj("GET", f"/repos/{REPO}/contents/{yol}", params={"ref": ref} if ref else None)
+    if isinstance(r, list):
+        r.sort(key=lambda x: (x["type"] != "dir", x["name"].lower()))
+        return jsonify(tur="klasor", yol=yol, ogeler=[{"ad": x["name"], "yol": x["path"], "tur": x["type"],
+                                                         "boyut": x.get("size", 0)} for x in r][:2000])
+    icerik, ikili = None, False
+    if r.get("encoding") == "base64" and r.get("content"):
+        ham = base64.b64decode(r["content"])
+    elif r.get("size", 0) > 0:
+        blob = ghj("GET", f"/repos/{REPO}/git/blobs/{r['sha']}")
+        ham = base64.b64decode(blob.get("content", ""))
+    else:
+        ham = b""
+    try:
+        icerik = ham.decode("utf-8")
+    except UnicodeDecodeError:
+        ikili = True
+    return jsonify(tur="dosya", yol=r["path"], sha=r["sha"], boyut=r.get("size", 0),
+                   icerik=icerik, ikili=ikili, html_url=r.get("html_url"))
+
+
+@app.put("/api/dosyalar")
+@api
+def dosya_kaydet():
+    b = govde()
+    yol = (b.get("yol") or "").strip("/")
+    if not yol:
+        raise Hata("Dosya yolu bos")
+    body = {"message": b.get("mesaj") or f"Panel: {yol}",
+            "content": base64.b64encode((b.get("icerik") or "").encode("utf-8")).decode()}
+    if b.get("sha"):
+        body["sha"] = b["sha"]
+    r = ghj("PUT", f"/repos/{REPO}/contents/{yol}", json=body)
+    return jsonify(ok=True, sha=r.get("content", {}).get("sha"))
+
+
+@app.delete("/api/dosyalar")
+@api
+def dosya_sil():
+    b = govde()
+    ghj("DELETE", f"/repos/{REPO}/contents/{b.get('yol', '').strip('/')}",
+        json={"message": b.get("mesaj") or f"Panel: sil {b.get('yol')}", "sha": b.get("sha")})
+    return jsonify(ok=True)
+
+
+# --- secret'lar + Epic anahtari ---
+@app.get("/api/secrets")
+@api
+def secret_liste():
+    s = ghj("GET", f"/repos/{REPO}/actions/secrets", params={"per_page": 100}).get("secrets", [])
+    adlar = cfg.get("hesap_adlari", {})
+    var = {x["name"]: x["updated_at"] for x in s}
+    return jsonify(
+        secrets=[{"ad": x["name"], "guncelleme": x["updated_at"]} for x in s],
+        hesaplar=[{"ad": a, "aciklama": d, "guncelleme": var.get(a), "hesap": adlar.get(a),
+                   "is": isler.get(a)} for a, d in HESAPLAR.items()],
+    )
+
+
+@app.put("/api/secrets/<ad>")
+@api
+def secret_yaz(ad):
+    if not ad.replace("_", "").isalnum() or ad[0].isdigit() or ad.upper().startswith("GITHUB_"):
+        raise Hata("Gecersiz secret adi (harf, rakam, _ ; GITHUB_ ile baslayamaz)")
+    secret_kaydet(ad.upper(), govde().get("deger", ""))
+    return jsonify(ok=True)
+
+
+@app.delete("/api/secrets/<ad>")
+@api
+def secret_sil(ad):
+    ghj("DELETE", f"/repos/{REPO}/actions/secrets/{ad}")
+    return jsonify(ok=True)
+
+
 isler = {}  # secret_adi -> {"durum", "link", "mesaj"}
 
 
@@ -109,7 +400,6 @@ def epic(url, auth, form=None, method="POST", as_json=False):
 
 
 def anahtar_uret(secret_adi):
-    """Epic giris linki olusturur, kullanici giris yapinca anahtari uretip GitHub'a kaydeder."""
     is_ = isler[secret_adi]
     try:
         st, cc = epic(f"{ACC}/oauth/token", f"basic {SWITCH}", {"grant_type": "client_credentials"})
@@ -119,8 +409,7 @@ def anahtar_uret(secret_adi):
         if st != 200:
             raise RuntimeError(f"Giris linki alinamadi ({st})")
         is_.update(durum="bekliyor", link=dev["verification_uri_complete"],
-                   mesaj="Linke tikla ve bu hesapla Epic'e giris yap.")
-
+                   mesaj="Linke dokun ve bu hesapla Epic'e giris yap.")
         bitis = time.time() + int(dev.get("expires_in", 600))
         while True:
             if time.time() > bitis:
@@ -137,8 +426,7 @@ def anahtar_uret(secret_adi):
                 raise RuntimeError("Epic hesapta onay istiyor (dogum tarihi/sozlesme). "
                                    "epicgames.com'a bu hesapla girip onayla, sonra tekrar dene.")
             raise RuntimeError(f"Giris hatasi: {hata or st}")
-
-        is_.update(durum="isleniyor", mesaj="Giris tamam, anahtar olusturuluyor...")
+        is_.update(durum="isleniyor", link=None, mesaj="Giris tamam, anahtar olusturuluyor...")
         _, ex = epic(f"{ACC}/oauth/exchange", f"bearer {tok['access_token']}", method="GET")
         st, an = epic(f"{ACC}/oauth/token", f"basic {ANDROID}",
                       {"grant_type": "exchange_code", "exchange_code": ex["code"]})
@@ -148,181 +436,30 @@ def anahtar_uret(secret_adi):
                       f"bearer {an['access_token']}", as_json=True)
         if st != 200:
             raise RuntimeError(f"Anahtar olusturulamadi ({st})")
-
-        deger = json.dumps({"account_id": da["accountId"], "device_id": da["deviceId"], "secret": da["secret"]})
-        secret_kaydet(secret_adi, deger)
+        secret_kaydet(secret_adi, json.dumps(
+            {"account_id": da["accountId"], "device_id": da["deviceId"], "secret": da["secret"]}))
         hesap = an.get("displayName") or da["accountId"]
         cfg.setdefault("hesap_adlari", {})[secret_adi] = hesap
-        save_cfg(cfg)
-        is_.update(durum="tamam", link=None, mesaj=f"Kaydedildi: {hesap}")
-    except Exception as e:  # kullaniciya goster
+        save_cfg()
+        is_.update(durum="tamam", mesaj=f"Kaydedildi: {hesap}")
+    except Exception as e:
         is_.update(durum="hata", link=None, mesaj=str(e))
 
 
-# ---------------- sayfalar ----------------
-SAYFA = """<!doctype html><html lang="tr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FNFest Panel</title><style>
-:root{--bg:#0f1115;--kart:#181b22;--yazi:#e8eaf0;--soluk:#8b91a1;--ana:#7c5cff;--iyi:#2ecc71;--kotu:#ff5c5c;--sari:#f5b942}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--yazi)}
-main{max-width:760px;margin:auto;padding:16px}h1{font-size:20px;margin:8px 0 16px}h2{font-size:15px;margin:0 0 12px;color:var(--soluk);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-.kart{background:var(--kart);border-radius:14px;padding:16px;margin-bottom:14px}
-.satir{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #23272f}.satir:first-of-type{border-top:0}
-button,.btn{background:var(--ana);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}
-button.ikincil{background:#2a2f3a}input,textarea{width:100%;background:#0f1115;color:var(--yazi);border:1px solid #2a2f3a;border-radius:10px;padding:10px;font-size:14px}
-.soluk{color:var(--soluk);font-size:13px}.iyi{color:var(--iyi)}.kotu{color:var(--kotu)}.sari{color:var(--sari)}
-.ust{display:flex;justify-content:space-between;align-items:center}.mesaj{padding:10px;border-radius:10px;background:#23272f;margin-bottom:14px}
-a{color:#a99bff}
-</style></head><body><main>{{ icerik|safe }}</main></body></html>"""
-
-
-def sayfa(html, **kw):
-    return render_template_string(SAYFA, icerik=render_template_string(html, **kw))
-
-
-@app.route("/kurulum", methods=["GET", "POST"])
-def kurulum():
-    if cfg.get("password_hash") and cfg.get("github_token") and not session.get("ok"):
-        return redirect(url_for("giris"))
-    hata = None
-    if request.method == "POST":
-        sifre, token = request.form.get("sifre", ""), request.form.get("token", "").strip()
-        if len(sifre) < 6:
-            hata = "Sifre en az 6 karakter olsun."
-        else:
-            cfg["github_token"] = token
-            r = gh("GET", f"/repos/{REPO}/actions/secrets/public-key")
-            if r.status_code != 200:
-                cfg.pop("github_token", None)
-                hata = f"GitHub token calismadi ({r.status_code}). Yetkileri kontrol et."
-            else:
-                cfg["password_hash"] = generate_password_hash(sifre)
-                save_cfg(cfg)
-                session["ok"] = True
-                return redirect(url_for("ana"))
-    return sayfa("""
-<h1>FNFest Panel · Ilk Kurulum</h1>
-{% if hata %}<div class="mesaj kotu">{{hata}}</div>{% endif %}
-<form method="post" class="kart">
-<h2>1 · GitHub anahtari</h2>
-<p class="soluk">GitHub'da <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">yeni token</a> olustur:
-Repository access → <b>{{repo}}</b>; Permissions → <b>Actions</b>, <b>Secrets</b>, <b>Contents</b>: Read and write. Olusan tokeni buraya yapistir.</p>
-<input name="token" placeholder="github_pat_..." required>
-<h2 style="margin-top:18px">2 · Panel sifresi</h2>
-<input name="sifre" type="password" placeholder="Panel sifren" required>
-<p><button>Kaydet</button></p></form>""", hata=hata, repo=REPO)
-
-
-@app.route("/giris", methods=["GET", "POST"])
-def giris():
-    hata = None
-    if request.method == "POST":
-        if check_password_hash(cfg.get("password_hash", ""), request.form.get("sifre", "")):
-            session["ok"] = True
-            session.permanent = True
-            return redirect(url_for("ana"))
-        time.sleep(1)
-        hata = "Sifre yanlis."
-    return sayfa("""<h1>FNFest Panel</h1>{% if hata %}<div class="mesaj kotu">{{hata}}</div>{% endif %}
-<form method="post" class="kart"><input name="sifre" type="password" placeholder="Sifre" autofocus>
-<p><button>Giris</button></p></form>""", hata=hata)
-
-
-@app.route("/cikis")
-def cikis():
-    session.clear()
-    return redirect(url_for("giris"))
-
-
-def durum_rengi(run):
-    if run["status"] != "completed":
-        return "sari", "Calisiyor"
-    return ("iyi", "Basarili") if run["conclusion"] == "success" else ("kotu", run["conclusion"] or "Hata")
-
-
-@app.route("/")
-@giris_gerekli
-def ana():
-    mesaj = session.pop("mesaj", None)
-    repo = gh("GET", f"/repos/{REPO}")
-    boyut = f"{repo.json().get('size', 0) / 1024:.0f} MB" if repo.ok else "?"
-    runs = gh("GET", f"/repos/{REPO}/actions/workflows/{WORKFLOW}/runs", params={"per_page": 8})
-    calismalar = []
-    for r in (runs.json().get("workflow_runs", []) if runs.ok else []):
-        renk, yazi = durum_rengi(r)
-        calismalar.append({"renk": renk, "yazi": yazi, "zaman": r["created_at"].replace("T", " ")[:16],
-                           "link": r["html_url"], "tetik": "elle" if r["event"] == "workflow_dispatch" else "gece"})
-    sec = gh("GET", f"/repos/{REPO}/actions/secrets", params={"per_page": 100})
-    var = {s["name"]: s["updated_at"][:10] for s in (sec.json().get("secrets", []) if sec.ok else [])}
-    hesaplar = [{"ad": a, "aciklama": d, "var": var.get(a), "hesap": cfg.get("hesap_adlari", {}).get(a),
-                 "is": isler.get(a)} for a, d in HESAPLAR]
-    sezon = sezon_oku()[0]
-    return sayfa("""
-<div class="ust"><h1>FNFest Panel</h1><a href="/cikis" class="soluk">Cikis</a></div>
-{% if mesaj %}<div class="mesaj">{{mesaj}}</div>{% endif %}
-
-<div class="kart"><h2>Durum</h2>
-<div class="satir"><span>Depo boyutu</span><b>{{boyut}}</b></div>
-<div class="satir"><span>Taranan sezon</span><b>{{sezon.get('seasons')}}</b></div>
-<div class="satir"><span>Gece isi</span>
-<form method="post" action="/calistir"><button>Simdi Calistir</button></form></div></div>
-
-<div class="kart"><h2>Son calismalar</h2>
-{% for c in calismalar %}<div class="satir"><span>{{c.zaman}} <span class="soluk">({{c.tetik}})</span></span>
-<a class="{{c.renk}}" href="{{c.link}}" target="_blank">{{c.yazi}}</a></div>
-{% else %}<p class="soluk">Kayit yok.</p>{% endfor %}</div>
-
-<div class="kart"><h2>Epic hesaplari (kalici anahtar)</h2>
-{% for h in hesaplar %}<div class="satir" id="{{h.ad}}"><div>
-<b>{{h.ad}}</b><div class="soluk">{{h.aciklama}}</div>
-<div class="soluk">{% if h.var %}<span class="iyi">Kayitli</span> · {{h.var}}{% if h.hesap %} · {{h.hesap}}{% endif %}{% else %}<span class="kotu">Yok</span>{% endif %}</div>
-<div class="durum soluk"></div></div>
-<button class="ikincil" onclick="uret('{{h.ad}}')">{% if h.var %}Yenile{% else %}Olustur{% endif %}</button></div>{% endfor %}
-<p class="soluk">Oynadigin ana hesabi kullanma; bu hesaplar sadece veri cekmek icin olsun.</p></div>
-
-<div class="kart"><h2>Sezon</h2>
-<p class="soluk">Yeni sezon acilinca kendiliginden guncellenir. Elle degistirmek istersen:</p>
-<form method="post" action="/sezon" style="display:flex;gap:8px">
-<input name="sezon" value="{{ (sezon.get('seasons') or [''])[0] }}" inputmode="numeric" style="max-width:120px">
-<button class="ikincil">Kaydet</button></form></div>
-
-<script>
-function goster(ad, j){
-  const d=document.querySelector('#'+ad+' .durum');
-  let h=j.mesaj||'';
-  if(j.link) h+=' <a href="'+j.link+'" target="_blank"><b>Epic girisini ac</b></a>';
-  d.innerHTML=h; d.className='durum '+(j.durum=='hata'?'kotu':j.durum=='tamam'?'iyi':'sari');
-  if(j.durum=='tamam') setTimeout(()=>location.reload(),1500);
-  else if(j.durum!='hata') setTimeout(()=>takip(ad),3000);
-}
-function takip(ad){fetch('/anahtar/'+ad).then(r=>r.json()).then(j=>goster(ad,j))}
-function uret(ad){fetch('/anahtar/'+ad,{method:'POST'}).then(r=>r.json()).then(j=>goster(ad,j))}
-{% for h in hesaplar %}{% if h.is and h.is.durum in ['basliyor','bekliyor','isleniyor'] %}takip('{{h.ad}}');{% endif %}{% endfor %}
-</script>""", boyut=boyut, calismalar=calismalar, hesaplar=hesaplar, sezon=sezon, mesaj=mesaj)
-
-
-@app.route("/calistir", methods=["POST"])
-@giris_gerekli
-def calistir():
-    r = gh("POST", f"/repos/{REPO}/actions/workflows/{WORKFLOW}/dispatches", json={"ref": "main"})
-    session["mesaj"] = "Baslatildi, birkac saniye icinde listede gorunur." if r.status_code == 204 \
-        else f"Baslatilamadi ({r.status_code}): {r.text[:200]}"
-    return redirect(url_for("ana"))
-
-
-@app.route("/anahtar/<ad>", methods=["GET", "POST"])
-@giris_gerekli
+@app.route("/api/anahtar/<ad>", methods=["GET", "POST"])
+@api
 def anahtar(ad):
-    if ad not in dict(HESAPLAR):
-        return jsonify(durum="hata", mesaj="Bilinmeyen hesap"), 404
+    if ad not in HESAPLAR:
+        raise Hata("Bilinmeyen hesap", 404)
     if request.method == "POST":
-        mevcut = isler.get(ad)
-        if not mevcut or mevcut["durum"] in ("tamam", "hata"):
+        m = isler.get(ad)
+        if not m or m["durum"] in ("tamam", "hata"):
             isler[ad] = {"durum": "basliyor", "link": None, "mesaj": "Epic giris linki hazirlaniyor..."}
             threading.Thread(target=anahtar_uret, args=(ad,), daemon=True).start()
     return jsonify(isler.get(ad) or {"durum": "yok"})
 
 
+# --- sezon ---
 def sezon_oku():
     r = gh("GET", f"/repos/{REPO}/contents/season.json")
     if not r.ok:
@@ -334,24 +471,124 @@ def sezon_oku():
         return {}, j.get("sha")
 
 
-@app.route("/sezon", methods=["POST"])
-@giris_gerekli
-def sezon():
+@app.put("/api/sezon")
+@api
+def sezon_yaz():
     try:
-        n = int(request.form["sezon"])
-    except (KeyError, ValueError):
-        session["mesaj"] = "Sezon bir sayi olmali."
-        return redirect(url_for("ana"))
+        n = int(govde().get("sezon"))
+    except (TypeError, ValueError):
+        raise Hata("Sezon bir sayi olmali")
     veri, sha = sezon_oku()
     veri["seasons"], veri["keep"] = [n], [n]
-    icerik = base64.b64encode((json.dumps(veri, indent=2) + "\n").encode()).decode()
-    body = {"message": f"Sezon {n} (panel)", "content": icerik}
+    body = {"message": f"Sezon {n} (panel)",
+            "content": base64.b64encode((json.dumps(veri, indent=2) + "\n").encode()).decode()}
     if sha:
         body["sha"] = sha
-    r = gh("PUT", f"/repos/{REPO}/contents/season.json", json=body)
-    session["mesaj"] = f"Sezon {n} kaydedildi." if r.ok else f"Kaydedilemedi ({r.status_code})"
-    return redirect(url_for("ana"))
+    ghj("PUT", f"/repos/{REPO}/contents/season.json", json=body)
+    return jsonify(ok=True)
+
+
+# ================= sunucu =================
+def _oku(p):
+    try:
+        with open(p) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+@app.get("/api/sunucu")
+@api
+def sunucu():
+    mem = {}
+    for satir in _oku("/proc/meminfo").splitlines():
+        k, _, v = satir.partition(":")
+        mem[k] = int(v.split()[0]) * 1024 if v.split() else 0
+    disk = shutil.disk_usage("/")
+    up = float((_oku("/proc/uptime") or "0").split()[0])
+    try:
+        yuk = os.getloadavg()
+    except OSError:
+        yuk = (0, 0, 0)
+    servisler = {}
+    for s in ("fest-panel", "caddy"):
+        try:
+            servisler[s] = subprocess.run(["systemctl", "is-active", s], capture_output=True,
+                                          text=True, timeout=5).stdout.strip() or "?"
+        except (OSError, subprocess.TimeoutExpired):
+            servisler[s] = "?"
+    return jsonify(
+        host=os.uname().nodename, cekirdek=os.cpu_count(), yuk=[round(x, 2) for x in yuk],
+        ram_toplam=mem.get("MemTotal", 0), ram_bos=mem.get("MemAvailable", 0),
+        disk_toplam=disk.total, disk_bos=disk.free, uptime_sn=int(up), servisler=servisler,
+        terminal_dizin=terminal["dizin"],
+    )
+
+
+terminal = {"dizin": os.path.expanduser("~") if os.path.isdir(os.path.expanduser("~")) else "/"}
+terminal_kilit = threading.Lock()
+
+
+@app.post("/api/terminal")
+@api
+def terminal_calistir():
+    """Komutu root olarak calistirir (kurulumda verilen sudo yetkisiyle). Tam yetki."""
+    komut = (govde().get("komut") or "").strip()
+    if not komut:
+        raise Hata("Komut bos")
+    isaret = f"__PANEL_DIZIN_{secrets.token_hex(4)}__"
+    betik = (f"exec 2>&1\ncd {json.dumps(terminal['dizin'])} 2>/dev/null || cd /\n{komut}\n"
+             f"__k=$?\necho; echo {isaret}; pwd; exit $__k")
+    arg = ["bash", "-c", betik]
+    if os.geteuid() != 0 and shutil.which("sudo"):
+        arg = ["sudo", "-n", "-H"] + arg
+    zaman = min(int(govde().get("zaman_asimi") or 120), 3600)
+    with terminal_kilit:
+        try:
+            p = subprocess.run(arg, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=zaman,
+                               env={**os.environ, "TERM": "dumb"})
+            cikti, kod = p.stdout.decode("utf-8", "replace"), p.returncode
+        except subprocess.TimeoutExpired as e:
+            cikti, kod = (e.stdout or b"").decode("utf-8", "replace") + "\n[zaman asimi]", -1
+        if isaret in cikti:
+            cikti, _, sonra = cikti.rpartition(isaret)
+            cikti = cikti[:-1] if cikti.endswith("\n\n") else cikti
+            if sonra.strip():
+                terminal["dizin"] = sonra.strip().splitlines()[0]
+    return jsonify(cikti=cikti[-200_000:], kod=kod, dizin=terminal["dizin"])
+
+
+@app.post("/api/panel/guncelle")
+@api
+def panel_guncelle():
+    """panel.py ve arayuz.html'i repodan indirip servisi yeniden baslatir."""
+    for ad in ("panel.py", "arayuz.html"):
+        r = requests.get(f"{RAW}/{ad}", timeout=30)
+        if r.status_code != 200:
+            raise Hata(f"{ad} indirilemedi ({r.status_code})")
+        if ad == "panel.py":
+            compile(r.text, ad, "exec")  # bozuk dosyayla servisi dusurme
+        with open(os.path.join(BURASI, ad + ".yeni"), "w", encoding="utf-8") as f:
+            f.write(r.text)
+    for ad in ("panel.py", "arayuz.html"):
+        os.replace(os.path.join(BURASI, ad + ".yeni"), os.path.join(BURASI, ad))
+    yeniden_baslat()
+    return jsonify(ok=True)
+
+
+@app.post("/api/panel/yeniden-baslat")
+@api
+def panel_yeniden():
+    yeniden_baslat()
+    return jsonify(ok=True)
+
+
+def yeniden_baslat():
+    def _r():
+        time.sleep(1)
+        subprocess.run(["sudo", "-n", "systemctl", "restart", "fest-panel"], check=False)
+    threading.Thread(target=_r, daemon=True).start()
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PANEL_PORT", "8080")))
+    app.run(host="127.0.0.1", port=int(os.environ.get("PANEL_PORT", "8080")))

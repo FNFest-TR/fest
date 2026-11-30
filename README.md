@@ -92,5 +92,6 @@ Sunucuda tek komut:
 curl -fsSL https://raw.githubusercontent.com/FNFest-TR/fest/main/panel/kur.sh | sudo bash
 ```
 
-Sonra `http://SUNUCU_IP:8080` adresini aç. İlk açılışta GitHub token'ını ve panel şifreni gir. Panelden:
-gece işini elle başlatabilir, son çalışmaları görebilir, Epic hesap anahtarlarını tek tıkla üretip GitHub'a kaydettirebilir ve sezonu değiştirebilirsin.
+Komutun sonunda yazan `https://...sslip.io` adresini aç, GitHub token'ını yapıştır ve panel şifreni belirle.
+Panelden: iş akışlarını çalıştırma/kapatma, logları okuma, repodaki kodu düzenleme, secret'ları yönetme,
+Epic anahtarlarını tek tıkla üretme, sunucu durumu ve root terminal.
