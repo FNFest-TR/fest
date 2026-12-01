@@ -207,6 +207,13 @@ jobs:
               shutil.rmtree(f"leaderboards/season{eski}")
               cfg["keep"] = [k for k in cfg.get("keep", []) if k != eski]
               print(f"Yer daraldi, season{eski} silindi. Kalan: {boyut():.0f} MB")
+          # Bitmis sezonlar bir kez taranir: en yeni sezon disindakiler tarama listesinden cikar, verisi kalir
+          tarananlar = cfg.get("seasons") or []
+          if len(tarananlar) > 1:
+              guncel = max(tarananlar)
+              print(f"Bitmis sezonlar bir kez tarandi: {[x for x in tarananlar if x != guncel]}. Bundan sonra sadece {guncel} taranacak.")
+              cfg["seasons"] = [guncel]
+              cfg["keep"] = sorted(set(cfg.get("keep", [])) | set(tarananlar))
           json.dump(cfg, open("season.json", "w"), indent=2)
           PY
 
