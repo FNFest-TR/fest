@@ -2,9 +2,8 @@ name: Setlist
 
 # Her 3 saatte bir gunun setlistlerini (Daily Vibes, Spotlight, Festival Selects) ceker.
 # Basarili calismalar Actions listesinden kendiliginden silinir; sadece hata verenler kalir.
+# Her 3 saatte bir Oracle sunucusu baslatir (GitHub zamanlayicisi guvenilir degil).
 on:
-  schedule:
-    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 permissions:

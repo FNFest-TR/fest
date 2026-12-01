@@ -1,9 +1,9 @@
 name: Skor Sorgulama
 
+# Her gece 03:00'te (Turkiye saati) Oracle sunucusu baslatir.
+# GitHub'in kendi zamanlayicisi bu saatte saatlerce gecikiyor / hic calismiyordu.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 0 * * *' # Her gece 00:00'da çalışır
 
 # Node.js 24'e geçiş için tüm iş akışını kapsayan zorunlu ortam değişkeni
 env:
