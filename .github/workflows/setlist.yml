@@ -1,0 +1,75 @@
+name: Setlist
+
+# Her 3 saatte bir gunun setlistlerini (Daily Vibes, Spotlight, Festival Selects) ceker.
+# Basarili calismalar Actions listesinden kendiliginden silinir; sadece hata verenler kalir.
+# Her 3 saatte bir Oracle sunucusu baslatir (GitHub zamanlayicisi guvenilir degil).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: setlist
+  cancel-in-progress: false
+
+jobs:
+  setlist:
+    name: Setlist
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            setlists.py
+            songs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - run: pip install -q requests
+
+      - name: Setlistleri cek
+        env:
+          EPIC_DEVICE_AUTH_SETLIST: ${{ secrets.EPIC_DEVICE_AUTH_SETLIST }}
+          EPIC_DEVICE_AUTH: ${{ secrets.EPIC_DEVICE_AUTH }}
+          EPIC_DEVICE_AUTH_1: ${{ secrets.EPIC_DEVICE_AUTH_1 }}
+          EPIC_DEVICE_AUTH_2: ${{ secrets.EPIC_DEVICE_AUTH_2 }}
+          EPIC_DEVICE_AUTH_3: ${{ secrets.EPIC_DEVICE_AUTH_3 }}
+          EPIC_DEVICE_CLIENT: ${{ secrets.EPIC_DEVICE_CLIENT }}
+        run: |
+          python setlists.py
+          mkdir -p "$RUNNER_TEMP/songs" && cp songs/*.json "$RUNNER_TEMP/songs/"
+
+      - name: Degistiyse kaydet
+        run: |
+          git config user.name "Onur Ekici"
+          git config user.email "onurekicki@users.noreply.github.com"
+          # Gece isi main'i yeniden yazabilir; her denemede en guncel main'in ustune yaz
+          for deneme in 1 2 3; do
+            git fetch -q --depth=1 origin main
+            git reset -q --hard origin/main
+            cp "$RUNNER_TEMP/songs/"*.json songs/
+            git add songs
+            if git diff --staged --quiet; then echo "Setlist degismedi."; exit 0; fi
+            git commit -q -m "Setlist guncellemesi"
+            if git push -q origin HEAD:main; then echo "Setlist kaydedildi."; exit 0; fi
+            sleep $((deneme * 20))
+          done
+          echo "Setlist kaydedilemedi."; exit 1
+
+      - name: Eski basarili calismalari sil
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/workflows/setlist.yml/runs?status=success&per_page=100" \
+            --jq '.workflow_runs[].id' | while read -r id; do
+            [ "$id" = "${{ github.run_id }}" ] && continue
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" >/dev/null || true
+          done
